@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Expense Lens</title>
+<meta name="description" content="Private year-end expense analysis. Statements are parsed in your browser and never uploaded.">
+<!-- The browser enforces this: the page can only talk to itself, the pinned CDN
+     libraries, and your own Google Apps Script. Nothing else can receive data. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net https://script.google.com https://script.googleusercontent.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/styles.css">
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" integrity="sha384-vsrfeLOOY6KuIYKDlmVH5UiBmgIdB1oEf7p01YgWHuqmOHfZr374+odEv96n9tNC" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js" integrity="sha384-D/t0ZMqQW31H3az8ktEiNb39wyKnS82iFY52QPACM+IjKW3jDUhyIgh2PApRqJZs" crossorigin="anonymous"></script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <img src="icons/icon.svg" alt="" width="28" height="28">
+    <span>Expense Lens</span>
+  </div>
+  <div class="actions">
+    <label class="sr-only" for="yearSel">Year</label>
+    <select id="yearSel" class="control" hidden></select>
+    <button id="btnInstall" class="btn" hidden>Install</button>
+    <button id="btnSync" class="btn" title="Sync with your Google Sheet"><span class="dot" id="syncDot"></span><span id="syncLabel">Sync</span></button>
+    <button id="btnRules" class="btn">Rules</button>
+    <button id="btnSettings" class="btn" aria-label="Settings"><span class="long">Settings</span><span class="short" aria-hidden="true">⚙</span></button>
+    <button id="btnUpload" class="btn primary" aria-label="Add statements"><span class="long">Add statements</span><span class="short" aria-hidden="true">+ Add</span></button>
+  </div>
+</header>
+
+<main>
+  <!-- Empty state ------------------------------------------------------->
+  <section id="empty" hidden>
+    <div class="drop" id="dropZone" tabindex="0" role="button" aria-label="Add statements">
+      <h1>Where did the year go?</h1>
+      <p>Drop your year-end statements here — CSV or PDF, from any mix of credit and debit cards.</p>
+      <p><button class="btn primary" id="btnUpload2">Choose files</button>
+         <button class="btn" id="btnSample">Try with sample data</button></p>
+      <p class="muted small">Files are read by your browser and never uploaded. The only place data can go is
+        the Google Sheet you connect yourself in Settings.</p>
+    </div>
+  </section>
+
+  <!-- Dashboard ---------------------------------------------------------->
+  <section id="dash" hidden>
+    <div class="kpis" id="kpis"></div>
+
+    <div class="filters" id="filters" hidden></div>
+
+    <div class="grid2">
+      <article class="card">
+        <header><h2 id="trendTitle">Monthly spending</h2><p class="muted small" id="trendSub">Click a month to drill in</p></header>
+        <div class="chart"><canvas id="trendChart" role="img" aria-label="Bar chart of spending per month"></canvas></div>
+      </article>
+      <article class="card">
+        <header><h2 id="catTitle">Where it went</h2><p class="muted small" id="catSub">Click a category to drill in</p></header>
+        <div id="catList" class="catlist"></div>
+      </article>
+    </div>
+
+    <article class="card">
+      <header><h2>Category mix by month</h2><p class="muted small">Seasonal spikes and shifting habits · click a segment to drill in</p></header>
+      <div id="mixLegend" class="legend"></div>
+      <div class="chart tall"><canvas id="mixChart" role="img" aria-label="Stacked bar chart of spending per month by category"></canvas></div>
+    </article>
+
+    <div class="excluded" id="excluded"></div>
+
+    <article class="card" id="tableCard">
+      <header class="tablehead">
+        <div>
+          <h2 id="tableTitle">Transactions</h2>
+          <p class="muted small" id="tableSub"></p>
+        </div>
+        <div class="tabletools">
+          <div class="seg" role="group" aria-label="Which transactions">
+            <button data-view="spend" class="on">Spending</button>
+            <button data-view="excluded">Excluded</button>
+            <button data-view="all">All</button>
+          </div>
+          <select id="acctSel" class="control" aria-label="Account"></select>
+          <input id="search" class="control" type="search" placeholder="Search merchant, amount…" aria-label="Search transactions">
+        </div>
+      </header>
+      <div class="tablewrap">
+        <table id="txTable">
+          <thead><tr>
+            <th><button data-sort="date">Date</button></th>
+            <th><button data-sort="merchant">Merchant</button></th>
+            <th><button data-sort="category">Category</button></th>
+            <th class="hide-sm"><button data-sort="account">Account</button></th>
+            <th class="num"><button data-sort="amount">Amount</button></th>
+          </tr></thead>
+          <tbody id="txBody"></tbody>
+        </table>
+      </div>
+      <div class="tablefoot"><button class="btn" id="btnMore" hidden>Show more</button></div>
+    </article>
+  </section>
+</main>
+
+<input type="file" id="fileInput" accept=".csv,.txt,.pdf,text/csv,application/pdf" multiple hidden>
+
+<!-- Import preview -------------------------------------------------------->
+<dialog id="dlgImport" class="wide">
+  <form method="dialog">
+    <header><h2>Review before importing</h2><button class="x" type="button" data-close aria-label="Close">×</button></header>
+    <div class="body" id="importBody"></div>
+    <footer>
+      <span class="muted small" id="importSummary"></span>
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn primary" id="btnDoImport" value="ok">Import</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- Settings ---------------------------------------------------------------->
+<dialog id="dlgSettings">
+  <form method="dialog">
+    <header><h2>Settings</h2><button class="x" type="button" data-close aria-label="Close">×</button></header>
+    <div class="body">
+      <h3>Google Sheet sync</h3>
+      <p class="muted small">Optional. Deploy <code>apps-script/Code.gs</code> as a Web App in your own Google account
+        (see the README), then paste its URL and the token you chose. Both are stored only in this browser.</p>
+      <label>Web App URL
+        <input id="setUrl" class="control" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Secret token
+        <input id="setToken" class="control" type="password" autocomplete="off" spellcheck="false">
+      </label>
+      <p class="row">
+        <button class="btn primary" type="button" id="btnSaveSettings">Save</button>
+        <button class="btn" type="button" id="btnTest">Test connection</button>
+        <span class="muted small" id="setStatus"></span>
+      </p>
+      <p class="row">
+        <button class="btn" type="button" id="btnPush">Push (overwrite Sheet)</button>
+        <button class="btn" type="button" id="btnPull">Pull (overwrite this device)</button>
+      </p>
+      <p class="muted small" id="lastSync"></p>
+
+      <h3>Data on this device</h3>
+      <div id="acctManage"></div>
+      <p class="row">
+        <button class="btn" type="button" id="btnExport">Export CSV</button>
+        <button class="btn" type="button" id="btnSample2">Load sample data</button>
+        <button class="btn danger" type="button" id="btnClear">Delete everything here</button>
+      </p>
+      <p class="muted small" id="appInfo"></p>
+    </div>
+  </form>
+</dialog>
+
+<!-- Rules -------------------------------------------------------------------->
+<dialog id="dlgRules">
+  <form method="dialog">
+    <header><h2>Category rules</h2><button class="x" type="button" data-close aria-label="Close">×</button></header>
+    <div class="body">
+      <p class="muted small">When a description contains the keyword, the transaction gets that category — on every
+        future upload too. Your rules win over the built-in merchant list; the longest matching keyword wins.</p>
+      <div id="rulesList"></div>
+      <p><button class="btn" type="button" id="btnAddRule">Add a rule</button></p>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgRule">
+  <form method="dialog">
+    <header><h2>Save a rule</h2><button class="x" type="button" data-close aria-label="Close">×</button></header>
+    <div class="body">
+      <label>When the description contains
+        <input id="ruleKeyword" class="control" type="text" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Categorize as
+        <select id="ruleCategory" class="control"></select>
+      </label>
+      <p class="muted small" id="ruleMatches"></p>
+    </div>
+    <footer>
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn primary" id="btnSaveRule" value="ok">Save rule</button>
+    </footer>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<div id="dragVeil" class="veil" hidden><div>Drop statements to import</div></div>
+
+</body>
+</html>

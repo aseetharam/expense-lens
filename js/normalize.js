@@ -1,0 +1,210 @@
+// Normalization: raw statement rows -> the unified transaction schema.
+//
+//   id           stable hash of account + date + amount + description (+ occurrence)
+//   date         YYYY-MM-DD (transaction date)
+//   month        YYYY-MM
+//   merchant     cleaned-up merchant name
+//   description  raw description as printed on the statement
+//   amount       number; POSITIVE = money out (spend), NEGATIVE = money in
+//   account      account / card label you chose at import
+//   category     spending category, or Card Payment / Transfer / Income
+//   flowType     expense | refund | income | payment | transfer
+//   source       file the row came from
+//   locked       true once you set the category by hand (rules never override it)
+//   updatedAt    ms timestamp, used to merge with the Google Sheet
+
+import {
+  CATEGORIES, BUILTIN_RULES, ISSUER_CATEGORY_MAP, RX_PAYMENT_CARD_SIDE, RX_PAYMENT_BANK_SIDE,
+  RX_TRANSFER, RX_REFUND, RX_INCOME, RX_MOVEMENT_HINT,
+} from './config.js';
+
+export const NON_SPEND = { 'Card Payment': 'payment', Transfer: 'transfer', Income: 'income' };
+export const FLOW_CATEGORY = { payment: 'Card Payment', transfer: 'Transfer', income: 'Income' };
+export const TARGETS = [...CATEGORIES, ...Object.keys(NON_SPEND)];
+
+const pad = (n) => String(n).padStart(2, '0');
+const cents = (n) => Math.round(Math.abs(n) * 100);
+const normDesc = (s) => String(s).toUpperCase().replace(/\s+/g, ' ').trim();
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function hash(str) { // cyrb53
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+// --------------------------------------------------------------- merchant
+export function cleanMerchant(desc) {
+  let s = ' ' + normDesc(desc) + ' ';
+  s = s
+    .replace(/\b(?:PURCHASE AUTHORIZED ON|RECURRING PAYMENT AUTHORIZED ON|CHECKCARD|CHECK CARD|DEBIT CARD PURCHASE|POS DEBIT|POS PURCHASE|DEBIT PURCHASE|CARD PURCHASE|RECURRING|VISA DDA PUR|ACH DEBIT|ACH CREDIT|PPD ID:?|WEB ID:?|ORIG CO NAME:?)\b/g, ' ')
+    .replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, ' ')
+    .replace(/^\s*(?:SQ|TST|SP|PY|PP|PAYPAL|IN|CKE|DD|FS|EB|WWW)\s?\*\s?/g, ' ')
+    .replace(/(?<=\S)\s\S+\.COM\/BILL\b|\s(?:HELP|WWW)\.\S+/g, ' ')
+    .replace(/\.COM(?:\/BILL)?\b/g, ' ')
+    .replace(/\*[A-Z0-9]{6,}\b/g, ' ')
+    .replace(/#\s?\d+/g, ' ')
+    .replace(/\b[A-Z]*\d{5,}[A-Z0-9]*\b/g, ' ')
+    .replace(/\b\d{3}-\d{3}-\d{4}\b|\b\d{3}-\d{4}\b/g, ' ')
+    .replace(/\s+(?:[A-Z]{2})\s*$/g, ' ') // trailing state code
+    .replace(/[*]+/g, ' ')
+    .replace(/\b(?:ID|STORE)\b|\b\d{3,}\b/g, ' ')
+    .replace(/\s[:.\-]+(?=\s|$)/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+  if (!s) s = normDesc(desc);
+  // Title-case for display.
+  return s.toLowerCase().replace(/(^|[\s\-/&.])([a-z])/g, (_, a, b) => a + b.toUpperCase()).slice(0, 48);
+}
+
+// ---------------------------------------------------------- categorization
+const BUILTIN = Object.entries(BUILTIN_RULES).map(([category, words]) => {
+  const alts = [...new Set(words.map((w) => w.trim()))].sort((a, b) => b.length - a.length).map(esc);
+  return { category, rx: new RegExp(`(?<![A-Z])(?:${alts.join('|')})(?![A-Z])`) };
+});
+
+export function builtinCategory(desc, hint) {
+  const d = normDesc(desc);
+  let best = null, len = 0;
+  for (const { category, rx } of BUILTIN) {
+    const m = rx.exec(d);
+    if (m && m[0].length > len) { best = category; len = m[0].length; }
+  }
+  if (best) return best;
+  if (hint) for (const [rx, category] of ISSUER_CATEGORY_MAP) if (rx.test(hint)) return category;
+  return 'Other';
+}
+
+/** Longest matching custom rule, or null. Rules are { id, keyword, category }. */
+export function matchRule(desc, rules) {
+  const d = normDesc(desc);
+  let best = null;
+  for (const r of rules) {
+    const k = normDesc(r.keyword);
+    if (k && d.includes(k) && (!best || k.length > normDesc(best.keyword).length)) best = r;
+  }
+  return best;
+}
+
+/** Point a transaction at a category (or Card Payment / Transfer / Income). */
+export function applyTarget(tx, target) {
+  if (NON_SPEND[target]) { tx.flowType = NON_SPEND[target]; tx.category = target; } else {
+    tx.flowType = tx.amount < 0 ? 'refund' : 'expense';
+    tx.category = CATEGORIES.includes(target) ? target : 'Other';
+  }
+  return tx;
+}
+
+/** Automatic classification of one transaction (custom rules first, then built-ins). */
+export function classify(tx, rules, accountKind = 'credit', hint = '') {
+  const rule = matchRule(tx.description, rules);
+  if (rule) return applyTarget(tx, rule.category);
+  const d = tx.description, out = tx.amount > 0;
+  if (!out && accountKind === 'credit' && RX_PAYMENT_CARD_SIDE.test(d)) return applyTarget(tx, 'Card Payment');
+  if (out && RX_PAYMENT_BANK_SIDE.test(d)) return applyTarget(tx, 'Card Payment');
+  if (RX_TRANSFER.test(d)) return applyTarget(tx, 'Transfer');
+  const cat = builtinCategory(d, hint);
+  if (out) return applyTarget(tx, cat);
+  if (RX_INCOME.test(d) && !RX_REFUND.test(d) && cat === 'Other') return applyTarget(tx, 'Income');
+  if (accountKind === 'credit') return applyTarget(tx, cat);
+  if (RX_REFUND.test(d) || (cat !== 'Other' && !RX_INCOME.test(d))) return applyTarget(tx, cat);
+  return applyTarget(tx, 'Income');
+}
+
+// ------------------------------------------------------------ build + ids
+/**
+ * Turn a ParsedFile into normalized transactions.
+ * opts: { account, accountKind: 'credit'|'bank', positiveIsOut, year, endMonth }
+ */
+export function buildTransactions(parsed, opts, rules = []) {
+  const seen = new Map();
+  const now = Date.now();
+  const out = [];
+  for (const r of parsed.rows) {
+    let y = r.dp.y;
+    if (y == null) y = r.dp.m > (opts.endMonth ?? 12) ? opts.year - 1 : opts.year;
+    const date = `${y}-${pad(r.dp.m)}-${pad(r.dp.d)}`;
+    let amount;
+    if (r.dir === -1) amount = Math.abs(r.amt);
+    else if (r.dir === 1) amount = -Math.abs(r.amt);
+    else amount = opts.positiveIsOut ? r.amt : -r.amt;
+    amount = Math.round(amount * 100) / 100;
+    const key = `${opts.account}|${date}|${amount < 0 ? '-' : ''}${cents(amount)}|${normDesc(r.desc)}`;
+    const n = (seen.get(key) || 0) + 1; // identical rows inside one file are real, keep each
+    seen.set(key, n);
+    const tx = {
+      id: `t_${hash(key)}_${n}`, date, month: date.slice(0, 7), merchant: cleanMerchant(r.desc), description: r.desc,
+      amount, account: opts.account, category: 'Other', flowType: 'expense', source: parsed.name, locked: false, updatedAt: now,
+    };
+    classify(tx, rules, opts.accountKind, r.hint);
+    out.push(tx);
+  }
+  return out;
+}
+
+/** Split incoming rows into new ones and ones already stored (same id). */
+export function dedupe(existing, incoming) {
+  const ids = new Set(existing.map((t) => t.id));
+  const fresh = [], dupes = [];
+  for (const t of incoming) (ids.has(t.id) ? dupes : fresh).push(t);
+  return { fresh, dupes };
+}
+
+/** If these rows mostly already exist under another account label, name it. */
+export function suggestAccount(existing, incoming) {
+  const k = (t) => `${t.date}|${t.amount}|${normDesc(t.description)}`;
+  const byKey = new Map(existing.map((t) => [k(t), t.account]));
+  const counts = {};
+  for (const t of incoming) { const a = byKey.get(k(t)); if (a) counts[a] = (counts[a] || 0) + 1; }
+  const [name, n] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0] || [];
+  return n >= Math.max(3, incoming.length * 0.3) ? name : null;
+}
+
+// ----------------------------------------------- transfer / payment pairing
+const day = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
+const isMovement = (t) => t.flowType === 'payment' || t.flowType === 'transfer';
+
+/**
+ * Find equal-and-opposite rows on two different accounts within a few days of
+ * each other (a card payment leaving checking and arriving on the card, or a
+ * transfer between accounts) and flag both sides so neither counts as spending.
+ * Returns the number of transactions changed.
+ */
+export function detectPairs(txs, accountKinds = {}, windowDays = 4) {
+  const inflows = new Map();
+  for (const t of txs) {
+    if (t.amount < 0) {
+      const c = cents(t.amount);
+      if (!inflows.has(c)) inflows.set(c, []);
+      inflows.get(c).push(t);
+    }
+  }
+  const used = new Set();
+  const now = Date.now();
+  let changed = 0;
+  const convertible = (t, partner) => !t.locked && !isMovement(t) && (t.category === 'Other' || t.category === 'Income')
+    && (RX_MOVEMENT_HINT.test(t.description) || isMovement(partner) || RX_MOVEMENT_HINT.test(partner.description));
+  const outs = txs.filter((t) => t.amount > 0).sort((a, b) => a.date.localeCompare(b.date));
+  for (const o of outs) {
+    const cands = (inflows.get(cents(o.amount)) || [])
+      .filter((i) => !used.has(i.id) && i.account !== o.account && Math.abs(day(i.date) - day(o.date)) <= windowDays)
+      .sort((a, b) => Math.abs(day(a.date) - day(o.date)) - Math.abs(day(b.date) - day(o.date)));
+    for (const i of cands) {
+      const co = convertible(o, i), ci = convertible(i, o);
+      if (!co && !ci && !(isMovement(o) && isMovement(i))) continue;
+      used.add(i.id);
+      const kind = o.flowType === 'payment' || i.flowType === 'payment'
+        || accountKinds[o.account] === 'credit' || accountKinds[i.account] === 'credit'
+        || RX_PAYMENT_CARD_SIDE.test(i.description) ? 'Card Payment' : 'Transfer';
+      for (const [t, ok] of [[o, co], [i, ci]]) {
+        if (ok) { applyTarget(t, kind); t.updatedAt = now; changed++; }
+      }
+      break;
+    }
+  }
+  return changed;
+}
