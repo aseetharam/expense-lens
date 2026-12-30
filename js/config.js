@@ -1,7 +1,7 @@
 // Static configuration: categories, flow types, built-in keyword rules.
 // Everything here is plain data so it is easy to tweak for your own spending.
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 
 // Display currency / locale for all amounts (locale undefined = browser default).
 export const CURRENCY = 'USD';
@@ -9,8 +9,8 @@ export const LOCALE = undefined;
 
 export const CATEGORIES = [
   'Housing', 'Groceries', 'Dining', 'Transportation', 'Utilities', 'Shopping',
-  'Travel', 'Subscriptions', 'Healthcare', 'Entertainment', 'Insurance',
-  'Fees & Interest', 'Cash & ATM', 'Other',
+  'Travel', 'Subscriptions', 'Healthcare', 'Entertainment', 'Kids', 'Personal',
+  'Insurance', 'Fees & Interest', 'Cash & ATM', 'Other',
 ];
 
 // Flow types. Only `expense` and `refund` count toward spending totals.
@@ -73,10 +73,10 @@ export const BUILTIN_RULES = {
     'AMAZON', 'AMZN', 'WALMART', 'WAL-MART', 'WM SUPERCENTER', 'TARGET', 'BEST BUY', 'BESTBUY',
     'APPLE STORE', 'APPLE.COM/US', 'EBAY', 'ETSY', 'MACYS', "MACY'S", 'NORDSTROM', 'KOHLS', "KOHL'S",
     'TJ MAXX', 'TJMAXX', 'MARSHALLS', 'ROSS STORES', 'OLD NAVY', 'GAP ', 'H&M', 'ZARA', 'UNIQLO',
-    'NIKE', 'ADIDAS', 'REI ', 'REI.COM', 'DICKS SPORTING', "DICK'S", 'SEPHORA', 'ULTA', 'MICHAELS',
+    'NIKE', 'ADIDAS', 'REI ', 'REI.COM', 'DICKS SPORTING', "DICK'S", 'MICHAELS',
     'HOBBY LOBBY', 'JOANN', 'DOLLAR TREE', 'DOLLAR GENERAL', 'FIVE BELOW', 'BIG LOTS', 'STAPLES',
     'OFFICE DEPOT', 'BARNES & NOBLE', 'PETSMART', 'PETCO', 'CHEWY', 'ALIEXPRESS', 'TEMU', 'SHEIN',
-    'NEWEGG', 'B&H PHOTO', 'MICRO CENTER', 'COSTCO.COM', 'SHOP.APP', 'SHOPIFY', 'BATH & BODY',
+    'NEWEGG', 'B&H PHOTO', 'MICRO CENTER', 'COSTCO.COM', 'SHOP.APP', 'SHOPIFY',
     'LULULEMON', 'PATAGONIA', 'CRATE & BARREL', 'POTTERY BARN', 'WILLIAMS-SONOMA', 'BED BATH',
   ],
   Travel: [
@@ -95,7 +95,7 @@ export const BUILTIN_RULES = {
     'MICROSOFT', 'MSFT', 'ADOBE', 'GITHUB', 'OPENAI', 'CHATGPT', 'ANTHROPIC', 'CLAUDE.AI', 'NOTION',
     '1PASSWORD', 'LASTPASS', 'NYTIMES', 'NEW YORK TIMES', 'WSJ', 'WASHINGTON POST', 'SUBSTACK',
     'PATREON', 'SIRIUS', 'PANDORA', 'STRAVA', 'PELOTON', 'DUOLINGO', 'HEADSPACE', 'CALM.COM',
-    'SUBSCRIPTION', 'MEMBERSHIP', 'PLANET FITNESS', 'ANYTIME FITNESS', 'LA FITNESS', 'YMCA', 'GYM',
+    'SUBSCRIPTION', 'MEMBERSHIP',
     'CRUNCHYROLL', 'TWITCH', 'NINTENDO', 'PLAYSTATION', 'XBOX', 'ZOOM.US', 'CANVA', 'LINKEDIN',
   ],
   Healthcare: [
@@ -111,6 +111,30 @@ export const BUILTIN_RULES = {
     'BOWLING', 'GOLF', 'MUSEUM', 'ZOO', 'AQUARIUM', 'CONCERT', 'TOPGOLF', 'DAVE & BUSTER',
     'ARCADE', 'SKI ', 'STADIUM', 'ESCAPE ROOM', 'TRAMPOLINE', 'BOOKSTORE', 'LIQUOR', 'WINE & SPIRITS',
     'TOTAL WINE',
+  ],
+  // Children: childcare, school, activities, toys and kids' clothing.
+  Kids: [
+    'DAYCARE', 'DAY CARE', 'CHILDCARE', 'CHILD CARE', 'PRESCHOOL', 'PRE-SCHOOL', 'MONTESSORI',
+    'KINDERCARE', 'BRIGHT HORIZONS', 'PRIMROSE', 'GODDARD', 'LEARNING CENTER', 'BRIGHTWHEEL',
+    'PROCARE', 'NANNY', 'BABYSIT', 'CARE.COM', 'SCHOOL', 'SCHOOLS', 'TUITION', 'MYSCHOOLBUCKS',
+    'SCHOOLCAFE', 'SCHOOL LUNCH', 'LUNCH MONEY', 'PTA', 'SCHOLASTIC', 'KUMON', 'MATHNASIUM',
+    'SYLVAN', 'TUTOR', 'TUTORING', 'SUMMER CAMP', 'DAY CAMP', 'YOUTH', 'LITTLE LEAGUE',
+    'GYMNASTICS', 'DANCE ACADEMY', 'DANCE STUDIO', 'SWIM SCHOOL', 'SWIM LESSON', 'SWIM LESSONS',
+    'GOLDFISH SWIM', 'MUSIC LESSON', 'MUSIC LESSONS', 'MARTIAL ARTS', 'KARATE', 'TAEKWONDO',
+    'TOY', 'TOYS', 'LEGO', 'BUILD-A-BEAR', 'CARTERS', "CARTER'S", 'OSHKOSH', 'CHILDRENS PLACE',
+    "CHILDREN'S PLACE", 'GYMBOREE', 'JANIE AND JACK', 'BABY', 'BABIES', 'DIAPER', 'DIAPERS',
+    'KIDS', 'KIDZ', 'CHUCK E CHEESE',
+  ],
+  // Personal care and fitness for the adults.
+  Personal: [
+    'SALON', 'BARBER', 'BARBERSHOP', 'HAIRCUT', 'HAIR', 'GREAT CLIPS', 'SUPERCUTS', 'SPORT CLIPS',
+    'FANTASTIC SAMS', 'SPA', 'MASSAGE', 'MASSAGE THERAPY', 'MASSAGE ENVY', 'NAIL', 'NAILS',
+    'MANICURE', 'PEDICURE', 'WAXING', 'EUROPEAN WAX', 'LASH', 'LASHES', 'BROW', 'BROWS', 'TATTOO',
+    'TANNING', 'SEPHORA', 'ULTA', 'BATH & BODY', 'SALLY BEAUTY', 'BEAUTY', 'COSMETIC', 'COSMETICS',
+    'SKINCARE', 'SKIN CARE', 'GLOSSIER', 'DRY CLEAN', 'DRY CLEANERS', 'DRY CLEANING', 'CLEANERS',
+    'LAUNDRY', 'LAUNDROMAT', 'TAILOR', 'ALTERATIONS', 'GYM', 'FITNESS', 'PLANET FITNESS',
+    'ANYTIME FITNESS', 'LA FITNESS', 'LIFE TIME', 'LIFETIME FITNESS', 'YMCA', 'ORANGETHEORY',
+    'CROSSFIT', 'EQUINOX', 'YOGA', 'PILATES', 'BARRE',
   ],
   Insurance: [
     'INSURANCE', 'GEICO', 'STATE FARM', 'PROGRESSIVE', 'ALLSTATE', 'LIBERTY MUTUAL', 'USAA',
@@ -139,7 +163,9 @@ export const ISSUER_CATEGORY_MAP = [
   [/fee|interest|adjustment/i, 'Fees & Interest'],
   [/rent|mortgage|home/i, 'Housing'],
   [/subscription|streaming|digital/i, 'Subscriptions'],
-  [/merchandise|shopping|department|clothing|electronics|retail|supplies|personal/i, 'Shopping'],
+  [/child|kids|daycare|babysit|toys?\b/i, 'Kids'],
+  [/personal|beauty|salon|barber|\bspa\b|fitness|\bgym/i, 'Personal'],
+  [/merchandise|shopping|department|clothing|electronics|retail|supplies/i, 'Shopping'],
 ];
 
 // --- Money-movement detection -------------------------------------------
