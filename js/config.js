@@ -1,7 +1,7 @@
 // Static configuration: categories, flow types, built-in keyword rules.
 // Everything here is plain data so it is easy to tweak for your own spending.
 
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.3.0';
 
 // Display currency / locale for all amounts (locale undefined = browser default).
 export const CURRENCY = 'USD';
@@ -9,7 +9,7 @@ export const LOCALE = undefined;
 
 export const CATEGORIES = [
   'Housing', 'Groceries', 'Dining', 'Transportation', 'Utilities', 'Shopping',
-  'Travel', 'Subscriptions', 'Healthcare', 'Entertainment', 'Kids', 'Personal',
+  'Travel', 'Subscriptions', 'Healthcare', 'Entertainment', 'Kids', 'Personal', 'Pets',
   'Insurance', 'Fees & Interest', 'Cash & ATM', 'Other',
 ];
 
@@ -50,7 +50,7 @@ export const BUILTIN_RULES = {
     'SHAKE SHACK', 'IN-N-OUT', 'PANDA EXPRESS', 'OLIVE GARDEN', 'CHILIS', "CHILI'S", 'APPLEBEE',
     'IHOP', 'WAFFLE HOUSE', 'DAIRY QUEEN', 'JIMMY JOHN', 'JERSEY MIKE', 'SWEETGREEN', 'NOODLES',
     'BBQ', 'RAMEN', 'THAI', 'BOBA', 'DONUT', 'ICE CREAM', 'ARBYS', 'SONIC DRIVE', 'CULVERS',
-    'WINGSTOP', 'BUFFALO WILD', 'TEXAS ROADHOUSE', 'CRACKER BARREL', 'DENNYS', 'EATERY', 'DELI',
+    'HOT DOG', 'HOT DOGS', 'WINGSTOP', 'BUFFALO WILD', 'TEXAS ROADHOUSE', 'CRACKER BARREL', 'DENNYS', 'EATERY', 'DELI',
   ],
   Transportation: [
     'UBER', 'LYFT', 'SHELL', 'EXXON', 'CHEVRON', 'MOBIL', 'SUNOCO', 'MARATHON', 'SPEEDWAY',
@@ -76,7 +76,7 @@ export const BUILTIN_RULES = {
     'TJ MAXX', 'TJMAXX', 'MARSHALLS', 'ROSS STORES', 'OLD NAVY', 'GAP ', 'H&M', 'ZARA', 'UNIQLO',
     'NIKE', 'ADIDAS', 'REI ', 'REI.COM', 'DICKS SPORTING', "DICK'S", 'MICHAELS',
     'HOBBY LOBBY', 'JOANN', 'DOLLAR TREE', 'DOLLAR GENERAL', 'FIVE BELOW', 'BIG LOTS', 'STAPLES',
-    'OFFICE DEPOT', 'BARNES & NOBLE', 'PETSMART', 'PETCO', 'CHEWY', 'ALIEXPRESS', 'TEMU', 'SHEIN',
+    'OFFICE DEPOT', 'BARNES & NOBLE', 'ALIEXPRESS', 'TEMU', 'SHEIN',
     'NEWEGG', 'B&H PHOTO', 'MICRO CENTER', 'COSTCO.COM', 'SHOP.APP', 'SHOPIFY',
     'LULULEMON', 'PATAGONIA', 'CRATE & BARREL', 'POTTERY BARN', 'WILLIAMS-SONOMA', 'BED BATH',
   ],
@@ -101,9 +101,10 @@ export const BUILTIN_RULES = {
   ],
   Healthcare: [
     'PHARMACY', 'CVS', 'WALGREENS', 'RITE AID', 'HOSPITAL', 'CLINIC', 'MEDICAL', 'HEALTH',
-    'DENTAL', 'DENTIST', 'ORTHODONT', 'VISION', 'OPTOMETR', 'EYE CARE', 'URGENT CARE', 'LABCORP',
-    'QUEST DIAG', 'PHYSICIAN', 'DOCTOR', 'DERMATOLOG', 'PEDIATRIC', 'THERAPY', 'CHIROPRACT',
-    'KAISER', 'MYCHART', 'GOODRX', 'VETERINAR', 'ANIMAL HOSPITAL', 'VET CLINIC', 'LENSCRAFTERS',
+    'DENTAL', 'DENTIST', 'DENTISTRY', 'ORTHODONTIST', 'ORTHODONTICS', 'VISION', 'OPTOMETRY', 'OPTOMETRIST', 'EYE CARE', 'URGENT CARE', 'LABCORP',
+    'QUEST DIAG', 'PHYSICIAN', 'DOCTOR', 'DERMATOLOGY', 'DERMATOLOGIST', 'PEDIATRIC', 'PEDIATRICS', 'PEDIATRICIAN', 'THERAPY',
+    'CHIROPRACTIC', 'CHIROPRACTOR',
+    'KAISER', 'MYCHART', 'GOODRX', 'LENSCRAFTERS',
     'WARBY PARKER', 'ZOCDOC', 'ONE MEDICAL', 'MINUTECLINIC',
   ],
   Entertainment: [
@@ -137,6 +138,14 @@ export const BUILTIN_RULES = {
     'ANYTIME FITNESS', 'LA FITNESS', 'LIFE TIME', 'LIFETIME FITNESS', 'YMCA', 'ORANGETHEORY',
     'CROSSFIT', 'EQUINOX', 'YOGA', 'PILATES', 'BARRE',
   ],
+  // Pets: stores, vets, grooming, boarding and pet insurance.
+  Pets: [
+    'PET', 'PETS', 'PETSMART', 'PETCO', 'CHEWY', 'PET SUPPLIES', 'PET SUPPLIES PLUS', 'PETLAND',
+    'BARKBOX', 'VET', 'VETS', 'VETERINARY', 'VETERINARIAN', 'VET CLINIC', 'VET HOSPITAL', 'PET HOSPITAL', 'ANIMAL HOSPITAL',
+    'ANIMAL CLINIC', 'ANIMAL CARE', 'BANFIELD', 'VCA ANIMAL', 'GROOMING', 'GROOMER', 'KENNEL',
+    'KENNELS', 'DOG', 'DOGS', 'DOGGY', 'PUPPY', 'CANINE', 'FELINE', 'PAWS', 'ROVER.COM',
+    'PET INSURANCE', 'TRUPANION', 'HEALTHY PAWS', 'HUMANE SOCIETY', 'ANIMAL SHELTER',
+  ],
   Insurance: [
     'INSURANCE', 'GEICO', 'STATE FARM', 'PROGRESSIVE', 'ALLSTATE', 'LIBERTY MUTUAL', 'USAA',
     'FARMERS INS', 'NATIONWIDE', 'TRAVELERS', 'LEMONADE', 'AETNA', 'CIGNA', 'ANTHEM',
@@ -164,6 +173,7 @@ export const ISSUER_CATEGORY_MAP = [
   [/fee|interest|adjustment/i, 'Fees & Interest'],
   [/rent|mortgage|home/i, 'Housing'],
   [/subscription|streaming|digital/i, 'Subscriptions'],
+  [/\bpets?\b|veterinar/i, 'Pets'],
   [/child|kids|daycare|babysit|toys?\b/i, 'Kids'],
   [/personal|beauty|salon|barber|\bspa\b|fitness|\bgym/i, 'Personal'],
   [/merchandise|shopping|department|clothing|electronics|retail|supplies/i, 'Shopping'],
