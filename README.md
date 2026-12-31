@@ -24,8 +24,8 @@ Every row from every issuer becomes:
 | `description` | `KROGER #0412 LAFAYETTE IN` | Raw text from the statement. |
 | `amount` | `45.67` | **Positive = money out, negative = money in**, whatever the issuer's convention was. |
 | `account` | `Rewards Visa` | The label you give the file at import. |
-| `category` | `Groceries` | A spending category, or `Card Payment` / `Transfer` / `Income`. |
-| `flowType` | `expense` | `expense`, `refund`, `income`, `payment`, `transfer`. Only `expense` and `refund` count toward spending. |
+| `category` | `Groceries` | A spending category, or a non-spending one: `Income`, `Dividends & Interest`, `Cashback & Rewards`, `Other Income`, `Reimbursable`, `Card Payment`, `Transfer`. |
+| `flowType` | `expense` | `expense`, `refund`, `income`, `reimbursable`, `payment`, `transfer`. Only `expense` and `refund` count toward spending. |
 | `source` | `visa-2025.csv` | File the row came from. |
 | `locked` | `false` | `true` once you set the category by hand, so rules never override it. |
 | `updatedAt` | `1767000000000` | Timestamp used to merge with the Sheet. |
@@ -98,8 +98,16 @@ correct the statement year.
 **Categories and rules.** Change any row's category from the table. The toast
 that follows offers *Always do this for "KEYWORD"…*, which saves a rule, applies
 it to existing matches, and uses it for every future upload. Manage rules under
-**Rules**. Choosing `Transfer`, `Card Payment` or `Income` removes a row from
-spending. To change the category list or the built-in merchant keywords, edit
+**Rules**. Choosing `Transfer`, `Card Payment` or any of the income categories
+(`Income`, `Dividends & Interest`, `Cashback & Rewards`, `Other Income`) removes
+a row from spending.
+
+**Work reimbursements.** Mark both sides as `Reimbursable`: the expenses you paid
+for (flights, hotels, meals) and the repayment from your employer. Neither side
+counts as spending, and the strip under the charts shows how much you paid out
+and how much has come back, so an unpaid claim is easy to spot. Deposits whose
+description mentions a reimbursement or an expense report are marked
+automatically; the purchases themselves you mark by hand. To change the category list or the built-in merchant keywords, edit
 `js/config.js`.
 
 **Drill-down.** Click a month bar, a category row, or a stacked segment; the

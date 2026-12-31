@@ -15,11 +15,17 @@
 
 import {
   CATEGORIES, BUILTIN_RULES, ISSUER_CATEGORY_MAP, RX_PAYMENT_CARD_SIDE, RX_PAYMENT_BANK_SIDE,
-  RX_TRANSFER, RX_REFUND, RX_INCOME, RX_MOVEMENT_HINT,
+  RX_TRANSFER, RX_REFUND, RX_INCOME, RX_MOVEMENT_HINT, RX_CASHBACK, RX_DIVIDEND, RX_REIMBURSE,
 } from './config.js';
 
-export const NON_SPEND = { 'Card Payment': 'payment', Transfer: 'transfer', Income: 'income' };
-export const FLOW_CATEGORY = { payment: 'Card Payment', transfer: 'Transfer', income: 'Income' };
+// Targets that take a row out of spending, and the flow type each one sets.
+// `Reimbursable` is used for BOTH sides of a work expense: the purchase you
+// paid for and the repayment from your employer, so the pair nets to zero.
+export const NON_SPEND = {
+  Income: 'income', 'Dividends & Interest': 'income', 'Cashback & Rewards': 'income', 'Other Income': 'income',
+  Reimbursable: 'reimbursable', 'Card Payment': 'payment', Transfer: 'transfer',
+};
+export const FLOW_CATEGORY = { payment: 'Card Payment', transfer: 'Transfer', income: 'Income', reimbursable: 'Reimbursable' };
 export const TARGETS = [...CATEGORIES, ...Object.keys(NON_SPEND)];
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -106,9 +112,12 @@ export function classify(tx, rules, accountKind = 'credit', hint = '') {
   const d = tx.description, out = tx.amount > 0;
   if (!out && accountKind === 'credit' && RX_PAYMENT_CARD_SIDE.test(d)) return applyTarget(tx, 'Card Payment');
   if (out && RX_PAYMENT_BANK_SIDE.test(d)) return applyTarget(tx, 'Card Payment');
+  if (!out && RX_DIVIDEND.test(d)) return applyTarget(tx, 'Dividends & Interest'); // before Transfer: brokers pay dividends
   if (RX_TRANSFER.test(d)) return applyTarget(tx, 'Transfer');
   const cat = builtinCategory(d, hint);
   if (out) return applyTarget(tx, cat);
+  if (RX_REIMBURSE.test(d)) return applyTarget(tx, 'Reimbursable');
+  if (RX_CASHBACK.test(d)) return applyTarget(tx, 'Cashback & Rewards');
   if (RX_INCOME.test(d) && !RX_REFUND.test(d) && cat === 'Other') return applyTarget(tx, 'Income');
   if (accountKind === 'credit') return applyTarget(tx, cat);
   if (RX_REFUND.test(d) || (cat !== 'Other' && !RX_INCOME.test(d))) return applyTarget(tx, cat);

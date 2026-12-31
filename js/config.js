@@ -1,7 +1,7 @@
 // Static configuration: categories, flow types, built-in keyword rules.
 // Everything here is plain data so it is easy to tweak for your own spending.
 
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 
 // Display currency / locale for all amounts (locale undefined = browser default).
 export const CURRENCY = 'USD';
@@ -20,6 +20,7 @@ export const FLOWS = {
   income:   { label: 'Income',        counted: false },
   payment:  { label: 'Card payment',  counted: false },
   transfer: { label: 'Transfer',      counted: false },
+  reimbursable: { label: 'Reimbursable', counted: false },
 };
 export const isCounted = (t) => t.flowType === 'expense' || t.flowType === 'refund';
 
@@ -185,7 +186,12 @@ export const RX_PAYMENT_BANK_SIDE = new RegExp(
 export const RX_TRANSFER =
   /\b(?:TRANSFER|XFER|XFR|TFR)\b|TO SAVINGS|FROM SAVINGS|TO CHECKING|FROM CHECKING|\bWIRE (?:OUT|IN|TRANSFER)|BROKERAGE|VANGUARD|FIDELITY|SCHWAB|ROBINHOOD|COINBASE|BETTERMENT|WEALTHFRONT|TREASURYDIRECT|ACH (?:DEPOSIT|WITHDRAWAL) INTERNET/i;
 
-export const RX_REFUND = /REFUND|RETURN|REVERSAL|REVERSED|CHARGEBACK|CREDIT ADJ|CASHBACK|CASH BACK|REWARD|STATEMENT CREDIT|REBATE|PRICE ADJ/i;
+export const RX_REFUND = /REFUND|RETURN|REVERSAL|REVERSED|CHARGEBACK|CREDIT ADJ|STATEMENT CREDIT|REBATE|PRICE ADJ/i;
+// Incoming money that gets its own income category (checked on money-in rows only).
+export const RX_CASHBACK = /CASHBACK|CASH BACK|CASH REWARD|REWARDS?\b|POINTS? REDEMPTION|REDEMPTION CREDIT/i;
+export const RX_DIVIDEND = /DIVIDEND|\bDIV\b|INTEREST (?:PAID|PAYMENT|EARNED|CREDIT)|\bINT (?:PAID|EARNED|PAYMENT)|CAPITAL GAIN/i;
+// Employer paying back work expenses (travel, supplies ...).
+export const RX_REIMBURSE = /REIMB|EXPENSE REPORT|EXP RPT|EXPENSE PAYMENT|CONCUR|EXPENSIFY|TRAVEL ADVANCE/i;
 export const RX_INCOME = /PAYROLL|DIRECT DEP|DIR DEP|SALARY|PAYCHECK|INTEREST PAID|INTEREST PAYMENT|DIVIDEND|TAX REF|IRS TREAS|DEPOSIT|SOCIAL SECURITY|UNEMPLOYMENT/i;
 // Loose hint used only when pairing equal-and-opposite rows across accounts.
 export const RX_MOVEMENT_HINT = /PAYMENT|PYMT|PMT|TRANSFER|XFER|AUTOPAY|EPAY|E-PAY|ACH|ONLINE|WITHDRAWAL|DEPOSIT/i;

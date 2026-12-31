@@ -45,7 +45,8 @@ async function persist() {
 }
 
 const targetOptions = (selected) => `<optgroup label="Spending">${CATEGORIES.map((c) => `<option${c === selected ? ' selected' : ''}>${esc(c)}</option>`).join('')}</optgroup>`
-  + `<optgroup label="Not spending">${Object.keys(NON_SPEND).map((c) => `<option${c === selected ? ' selected' : ''}>${esc(c)}</option>`).join('')}</optgroup>`;
+  + [['Money in', (c) => NON_SPEND[c] === 'income'], ['Not spending', (c) => NON_SPEND[c] !== 'income']].map(([label, keep]) =>
+    `<optgroup label="${label}">${Object.keys(NON_SPEND).filter(keep).map((c) => `<option${c === selected ? ' selected' : ''}>${esc(c)}</option>`).join('')}</optgroup>`).join('');
 
 /** Fixed color per category: the seven biggest (over all data) take slots 1-7 in order; the rest share gray. */
 function assignColors() {
@@ -199,15 +200,21 @@ function renderMixChart(spend, months) {
 
 function renderExcluded(scoped) {
   const groups = Object.keys(NON_SPEND).map((cat) => {
-    const list = scoped.filter((t) => t.flowType === NON_SPEND[cat]);
+    const list = scoped.filter((t) => t.flowType === NON_SPEND[cat] && t.category === cat);
     // Count each movement once: the outgoing leg (or the incoming one when only that side was imported).
     const out = list.filter((t) => t.amount > 0), inn = list.filter((t) => t.amount < 0);
-    const moved = cat === 'Income' ? -sum(inn) : Math.max(sum(out), -sum(inn));
-    return { cat, n: list.length, moved };
+    const moved = NON_SPEND[cat] === 'income' ? -sum(list) : Math.max(sum(out), -sum(inn));
+    return { cat, n: list.length, moved, paid: sum(out), back: -sum(inn) || 0 };
   }).filter((g) => g.n);
-  const labels = { 'Card Payment': 'card payments', Transfer: 'transfers between accounts', Income: 'income & deposits' };
+  const labels = {
+    'Card Payment': 'card payments', Transfer: 'transfers between accounts', Income: 'income & deposits',
+    'Dividends & Interest': 'dividends & interest', 'Cashback & Rewards': 'cashback & rewards', 'Other Income': 'other income',
+  };
+  const text = (g) => g.cat === 'Reimbursable'
+    ? `<b>${esc(money(g.paid, 0))}</b> work expenses, <b>${esc(money(g.back, 0))}</b> reimbursed (${g.n} row${g.n === 1 ? '' : 's'})`
+    : `<b>${esc(money(g.moved, 0))}</b> ${labels[g.cat]} (${g.n} rows)`;
   $('excluded').innerHTML = groups.length
-    ? '<span>Not counted as spending:</span>' + groups.map((g) => `<button class="linkbtn" data-excluded="${esc(g.cat)}"><b>${esc(money(g.moved, 0))}</b> ${labels[g.cat]} (${g.n} rows)</button>`).join('')
+    ? '<span>Not counted as spending:</span>' + groups.map((g) => `<button class="linkbtn" data-excluded="${esc(g.cat)}">${text(g)}</button>`).join('')
     : '';
 }
 
