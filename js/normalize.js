@@ -15,7 +15,7 @@
 
 import {
   CATEGORIES, BUILTIN_RULES, ISSUER_CATEGORY_MAP, RX_PAYMENT_CARD_SIDE, RX_PAYMENT_BANK_SIDE,
-  RX_TRANSFER, RX_REFUND, RX_INCOME, RX_MOVEMENT_HINT, RX_CASHBACK, RX_DIVIDEND, RX_REIMBURSE,
+  RX_TRANSFER, RX_REFUND, RX_INCOME, RX_MOVEMENT_HINT, RX_CASHBACK, RX_DIVIDEND, RX_REIMBURSE, RX_INVEST,
 } from './config.js';
 
 // Targets that take a row out of spending, and the flow type each one sets.
@@ -23,9 +23,9 @@ import {
 // paid for and the repayment from your employer, so the pair nets to zero.
 export const NON_SPEND = {
   Income: 'income', 'Dividends & Interest': 'income', 'Cashback & Rewards': 'income', 'Other Income': 'income',
-  Reimbursable: 'reimbursable', 'Card Payment': 'payment', Transfer: 'transfer',
+  Reimbursable: 'reimbursable', Investments: 'investment', 'Card Payment': 'payment', Transfer: 'transfer',
 };
-export const FLOW_CATEGORY = { payment: 'Card Payment', transfer: 'Transfer', income: 'Income', reimbursable: 'Reimbursable' };
+export const FLOW_CATEGORY = { payment: 'Card Payment', transfer: 'Transfer', income: 'Income', reimbursable: 'Reimbursable', investment: 'Investments' };
 export const TARGETS = [...CATEGORIES, ...Object.keys(NON_SPEND)];
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -113,6 +113,7 @@ export function classify(tx, rules, accountKind = 'credit', hint = '') {
   if (!out && accountKind === 'credit' && RX_PAYMENT_CARD_SIDE.test(d)) return applyTarget(tx, 'Card Payment');
   if (out && RX_PAYMENT_BANK_SIDE.test(d)) return applyTarget(tx, 'Card Payment');
   if (!out && RX_DIVIDEND.test(d)) return applyTarget(tx, 'Dividends & Interest'); // before Transfer: brokers pay dividends
+  if (RX_INVEST.test(d)) return applyTarget(tx, 'Investments');
   if (RX_TRANSFER.test(d)) return applyTarget(tx, 'Transfer');
   const cat = builtinCategory(d, hint);
   if (out) return applyTarget(tx, cat);
@@ -175,7 +176,7 @@ export function suggestAccount(existing, incoming) {
 
 // ----------------------------------------------- transfer / payment pairing
 const day = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
-const isMovement = (t) => t.flowType === 'payment' || t.flowType === 'transfer';
+const isMovement = (t) => t.flowType === 'payment' || t.flowType === 'transfer' || t.flowType === 'investment';
 
 /**
  * Find equal-and-opposite rows on two different accounts within a few days of
@@ -206,7 +207,7 @@ export function detectPairs(txs, accountKinds = {}, windowDays = 4) {
       const co = convertible(o, i), ci = convertible(i, o);
       if (!co && !ci && !(isMovement(o) && isMovement(i))) continue;
       used.add(i.id);
-      const kind = o.flowType === 'payment' || i.flowType === 'payment'
+      const kind = o.flowType === 'investment' || i.flowType === 'investment' ? 'Investments' : o.flowType === 'payment' || i.flowType === 'payment'
         || accountKinds[o.account] === 'credit' || accountKinds[i.account] === 'credit'
         || RX_PAYMENT_CARD_SIDE.test(i.description) ? 'Card Payment' : 'Transfer';
       for (const [t, ok] of [[o, co], [i, ci]]) {

@@ -1,7 +1,7 @@
 // Static configuration: categories, flow types, built-in keyword rules.
 // Everything here is plain data so it is easy to tweak for your own spending.
 
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '1.4.0';
 
 // Display currency / locale for all amounts (locale undefined = browser default).
 export const CURRENCY = 'USD';
@@ -21,6 +21,7 @@ export const FLOWS = {
   payment:  { label: 'Card payment',  counted: false },
   transfer: { label: 'Transfer',      counted: false },
   reimbursable: { label: 'Reimbursable', counted: false },
+  investment: { label: 'Investment',  counted: false },
 };
 export const isCounted = (t) => t.flowType === 'expense' || t.flowType === 'refund';
 
@@ -194,7 +195,12 @@ export const RX_PAYMENT_BANK_SIDE = new RegExp(
 
 // Movement between your own accounts (never spending).
 export const RX_TRANSFER =
-  /\b(?:TRANSFER|XFER|XFR|TFR)\b|TO SAVINGS|FROM SAVINGS|TO CHECKING|FROM CHECKING|\bWIRE (?:OUT|IN|TRANSFER)|BROKERAGE|VANGUARD|FIDELITY|SCHWAB|ROBINHOOD|COINBASE|BETTERMENT|WEALTHFRONT|TREASURYDIRECT|ACH (?:DEPOSIT|WITHDRAWAL) INTERNET/i;
+  /\b(?:TRANSFER|XFER|XFR|TFR)\b|TO SAVINGS|FROM SAVINGS|TO CHECKING|FROM CHECKING|\bWIRE (?:OUT|IN|TRANSFER)|ACH (?:DEPOSIT|WITHDRAWAL) INTERNET/i;
+
+// Money moved into (or back out of) investment and college-savings accounts.
+// Checked before RX_TRANSFER, so "VANGUARD TRANSFER" counts as an investment.
+export const RX_INVEST =
+  /BROKERAGE|VANGUARD|FIDELITY|\bFID BKG|SCHWAB|ROBINHOOD|COINBASE|BETTERMENT|WEALTHFRONT|TREASURYDIRECT|E\*?TRADE|MERRILL|TIAA|T ?ROWE|ACORNS|M1 FINANCE|\bINVESTMENTS?\b|\bIRA\b|\bROTH\b|401 ?K|529 ?(?:PLAN|COLLEGE|SAV|DIRECT)|[A-Z]{2}529|(?:COLLEGE|EDUCATION) ?(?:SAVINGS|SAVE|CHOICE|ADVANTAGE|INVEST)|UGIFT/i;
 
 export const RX_REFUND = /REFUND|RETURN|REVERSAL|REVERSED|CHARGEBACK|CREDIT ADJ|STATEMENT CREDIT|REBATE|PRICE ADJ/i;
 // Incoming money that gets its own income category (checked on money-in rows only).

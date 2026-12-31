@@ -24,8 +24,8 @@ Every row from every issuer becomes:
 | `description` | `KROGER #0412 LAFAYETTE IN` | Raw text from the statement. |
 | `amount` | `45.67` | **Positive = money out, negative = money in**, whatever the issuer's convention was. |
 | `account` | `Rewards Visa` | The label you give the file at import. |
-| `category` | `Groceries` | A spending category, or a non-spending one: `Income`, `Dividends & Interest`, `Cashback & Rewards`, `Other Income`, `Reimbursable`, `Card Payment`, `Transfer`. |
-| `flowType` | `expense` | `expense`, `refund`, `income`, `reimbursable`, `payment`, `transfer`. Only `expense` and `refund` count toward spending. |
+| `category` | `Groceries` | A spending category, or a non-spending one: `Income`, `Dividends & Interest`, `Cashback & Rewards`, `Other Income`, `Reimbursable`, `Investments`, `Card Payment`, `Transfer`. |
+| `flowType` | `expense` | `expense`, `refund`, `income`, `reimbursable`, `investment`, `payment`, `transfer`. Only `expense` and `refund` count toward spending. |
 | `source` | `visa-2025.csv` | File the row came from. |
 | `locked` | `false` | `true` once you set the category by hand, so rules never override it. |
 | `updatedAt` | `1767000000000` | Timestamp used to merge with the Sheet. |
@@ -101,6 +101,10 @@ it to existing matches, and uses it for every future upload. Manage rules under
 **Rules**. Choosing `Transfer`, `Card Payment` or any of the income categories
 (`Income`, `Dividends & Interest`, `Cashback & Rewards`, `Other Income`) removes
 a row from spending.
+
+**Investments.** Contributions to brokerage, retirement and 529 accounts are
+marked `Investments` automatically and kept out of spending; the strip under the
+charts shows the net amount invested (contributions minus withdrawals).
 
 **Work reimbursements.** Mark both sides as `Reimbursable`: the expenses you paid
 for (flights, hotels, meals) and the repayment from your employer. Neither side

@@ -203,16 +203,16 @@ function renderExcluded(scoped) {
     const list = scoped.filter((t) => t.flowType === NON_SPEND[cat] && t.category === cat);
     // Count each movement once: the outgoing leg (or the incoming one when only that side was imported).
     const out = list.filter((t) => t.amount > 0), inn = list.filter((t) => t.amount < 0);
-    const moved = NON_SPEND[cat] === 'income' ? -sum(list) : Math.max(sum(out), -sum(inn));
+    const moved = NON_SPEND[cat] === 'income' ? -sum(list) : cat === 'Investments' ? sum(list) : Math.max(sum(out), -sum(inn));
     return { cat, n: list.length, moved, paid: sum(out), back: -sum(inn) || 0 };
   }).filter((g) => g.n);
   const labels = {
     'Card Payment': 'card payments', Transfer: 'transfers between accounts', Income: 'income & deposits',
-    'Dividends & Interest': 'dividends & interest', 'Cashback & Rewards': 'cashback & rewards', 'Other Income': 'other income',
+    'Dividends & Interest': 'dividends & interest', 'Cashback & Rewards': 'cashback & rewards', 'Other Income': 'other income', Investments: 'net invested',
   };
   const text = (g) => g.cat === 'Reimbursable'
     ? `<b>${esc(money(g.paid, 0))}</b> work expenses, <b>${esc(money(g.back, 0))}</b> reimbursed (${g.n} row${g.n === 1 ? '' : 's'})`
-    : `<b>${esc(money(g.moved, 0))}</b> ${labels[g.cat]} (${g.n} rows)`;
+    : `<b>${esc(money(g.moved, 0))}</b> ${labels[g.cat]} (${g.n} row${g.n === 1 ? '' : 's'})`;
   $('excluded').innerHTML = groups.length
     ? '<span>Not counted as spending:</span>' + groups.map((g) => `<button class="linkbtn" data-excluded="${esc(g.cat)}">${text(g)}</button>`).join('')
     : '';
@@ -376,7 +376,7 @@ function fileStats(p) {
   const dates = p.txs.map((t) => t.date).sort();
   const range = (iso) => new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   const spend = p.txs.filter(isCounted);
-  const moved = p.txs.filter((t) => t.flowType === 'payment' || t.flowType === 'transfer').length;
+  const moved = p.txs.filter((t) => t.flowType === 'payment' || t.flowType === 'transfer' || t.flowType === 'investment').length;
   const income = p.txs.filter((t) => t.flowType === 'income').length;
   return `${p.txs.length} rows · ${range(dates[0])} – ${range(dates[dates.length - 1])} · <b>${esc(money(sum(spend)))}</b> spending in ${spend.length} rows`
     + (moved ? ` · ${moved} payments/transfers excluded` : '') + (income ? ` · ${income} income rows excluded` : '')
