@@ -1,7 +1,7 @@
 // Static configuration: categories, flow types, built-in keyword rules.
 // Everything here is plain data so it is easy to tweak for your own spending.
 
-export const APP_VERSION = '1.5.0';
+export const APP_VERSION = '1.5.1';
 
 // Display currency / locale for all amounts (locale undefined = browser default).
 export const CURRENCY = 'USD';
@@ -167,12 +167,13 @@ export const BUILTIN_RULES = {
 // Fallback: map an issuer-supplied category column (Chase, Amex, Capital One,
 // Discover, Apple Card ...) onto ours when no keyword matched.
 export const ISSUER_CATEGORY_MAP = [
-  [/grocer|supermarket/i, 'Groceries'],
+  [/grocer|supermarket|wholesale club/i, 'Groceries'],
   [/restaurant|dining|food ?& ?drink|fast food|coffee|bars?\b/i, 'Dining'],
   [/gas|fuel|automotive|transport|parking|toll|rideshare|taxi/i, 'Transportation'],
   [/airfare|airline|lodging|hotel|travel|car rental|vacation/i, 'Travel'],
+  [/pay television|digital goods|streaming|subscription/i, 'Subscriptions'],
   [/utilit|phone|cable|internet|telecom|wireless/i, 'Utilities'],
-  [/health|medical|pharmac|drug|dental|wellness/i, 'Healthcare'],
+  [/health|medical|pharmac|drug|dental|wellness|hospital|doctor|physician|clinic|optic/i, 'Healthcare'],
   [/entertain|movies|music|recreation|sporting/i, 'Entertainment'],
   [/insurance/i, 'Insurance'],
   [/fee|interest|adjustment/i, 'Fees & Interest'],
@@ -181,7 +182,7 @@ export const ISSUER_CATEGORY_MAP = [
   [/\bpets?\b|veterinar/i, 'Pets'],
   [/child|kids|daycare|babysit|toys?\b/i, 'Kids'],
   [/personal|beauty|salon|barber|\bspa\b|fitness|\bgym/i, 'Personal'],
-  [/merchandise|shopping|department|clothing|electronics|retail|supplies/i, 'Shopping'],
+  [/merchandise|shopping|department|clothing|apparel|shoe|electronics|retail|supplies|\bstores?\b/i, 'Shopping'],
 ];
 
 // --- Money-movement detection -------------------------------------------

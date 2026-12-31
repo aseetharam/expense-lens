@@ -48,12 +48,12 @@ function hash(str) { // cyrb53
 export function cleanMerchant(desc) {
   let s = ' ' + normDesc(desc) + ' ';
   s = s
-    .replace(/\b(?:PURCHASE AUTHORIZED ON|RECURRING PAYMENT AUTHORIZED ON|CHECKCARD|CHECK CARD|DEBIT CARD PURCHASE|POS DEBIT|POS PURCHASE|DEBIT PURCHASE|CARD PURCHASE|RECURRING|VISA DDA PUR|ACH DEBIT|ACH CREDIT|PPD ID:?|WEB ID:?|ORIG CO NAME:?)\b/g, ' ')
+    .replace(/\b(?:PURCHASE AUTHORIZED ON|RECURRING PAYMENT AUTHORIZED ON|CHECKCARD|CHECK CARD|DEBIT CARD PURCHASE|POS DEBIT|POS PURCHASE|DEBIT PURCHASE|CARD PURCHASE|RECURRING|REFUND FROM|VISA DDA PUR|ACH DEBIT|ACH CREDIT|PPD ID:?|WEB ID:?|ORIG CO NAME:?)\b/g, ' ')
     .replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, ' ')
     .replace(/^\s*(?:SQ|TST|SP|PY|PP|PAYPAL|IN|CKE|DD|FS|EB|WWW)\s?\*\s?/g, ' ')
     .replace(/(?<=\S)\s\S+\.COM\/BILL\b|\s(?:HELP|WWW)\.\S+/g, ' ')
     .replace(/\.COM(?:\/BILL)?\b/g, ' ')
-    .replace(/\*[A-Z0-9]{6,}\b/g, ' ')
+    .replace(/\*(?=[A-Z0-9]*\d)[A-Z0-9]{6,}\b/g, ' ') // order ids after an asterisk, not merchant names
     .replace(/#\s?\d+/g, ' ')
     .replace(/\b[A-Z]*\d{5,}[A-Z0-9]*\b/g, ' ')
     .replace(/\b\d{3}-\d{3}-\d{4}\b|\b\d{3}-\d{4}\b/g, ' ')
