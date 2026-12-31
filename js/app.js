@@ -10,6 +10,7 @@ import {
 import { loadState, saveState, emptyState, loadSettings, saveSettings } from './store.js';
 import { api, syncNow, pushOnly, pullOnly } from './sync.js';
 import { renderTrend, renderMix, money, monthLabel, css } from './charts.js';
+import { renderInsights } from './insights.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -22,7 +23,7 @@ let settings = loadSettings();
 let colors = new Map();     // category -> CSS color (stable until the data changes)
 let pending = [];           // files waiting in the import preview
 let ruleDraft = null;       // rule being edited in the rule dialog
-const filter = { year: 'all', month: null, category: null, view: 'spend', account: '', search: '', sort: 'date', asc: false, limit: PAGE };
+const filter = { tab: 'overview', year: 'all', month: null, category: null, view: 'spend', account: '', search: '', sort: 'date', asc: false, limit: PAGE };
 
 // ------------------------------------------------------------------ helpers
 let toastTimer;
@@ -105,8 +106,23 @@ function render() {
   const total = sum(spend);
   const average = active.length ? total / active.length : 0;
 
-  renderKpis(spend, total, average, active, byMonth);
   renderFilters();
+  const insights = filter.tab === 'insights';
+  document.querySelectorAll('#tabs button').forEach((b) => { const on = b.dataset.tab === filter.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  $('tabOverview').hidden = insights;
+  $('tabInsights').hidden = !insights;
+  renderExcluded(scoped);
+  renderTable(scoped);
+  if (insights) {
+    // Charts are only drawn for the visible tab: Chart.js cannot size a hidden canvas.
+    const go = (change) => { Object.assign(filter, change, { limit: PAGE }); render(); scrollToTable(); };
+    renderInsights({
+      scoped, spend, months,
+      on: { month: (m) => go({ month: m, category: null, view: 'spend' }) }, // other clicks are delegated in wire()
+    });
+    return;
+  }
+  renderKpis(spend, total, average, active, byMonth);
 
   // Trend: follows the category filter (when it is a spending category).
   const catFilter = filter.category && !NON_SPEND[filter.category] ? filter.category : null;
@@ -120,8 +136,6 @@ function render() {
 
   renderCategories(spend);
   renderMixChart(spend, months);
-  renderExcluded(scoped);
-  renderTable(scoped);
 }
 
 function renderYearSelect() {
@@ -564,6 +578,20 @@ function wire() {
     if (k === 'all' || k === 'month') filter.month = null;
     if (k === 'all' || k === 'category') { filter.category = null; if (filter.view === 'excluded') filter.view = 'spend'; }
     render();
+  };
+  $('tabs').onclick = (e) => {
+    const tab = e.target.closest('[data-tab]')?.dataset.tab;
+    if (!tab || tab === filter.tab) return;
+    filter.tab = tab;
+    render();
+  };
+  $('tabInsights').onclick = (e) => {
+    const el = e.target.closest('[data-m], [data-search], [data-account]');
+    if (!el) return;
+    const go = (change) => { Object.assign(filter, change, { limit: PAGE }); render(); scrollToTable(); };
+    if (el.dataset.m) go({ month: el.dataset.m, category: el.dataset.c || null, view: 'spend' });
+    else if (el.dataset.search) { $('search').value = el.dataset.search; go({ search: el.dataset.search, month: null, category: null, view: 'spend' }); }
+    else go({ account: el.dataset.account, month: null, category: null, view: 'spend' });
   };
   $('catList').onclick = (e) => {
     const cat = e.target.closest('[data-cat]')?.dataset.cat;

@@ -52,9 +52,15 @@
 
   <!-- Dashboard ---------------------------------------------------------->
   <section id="dash" hidden>
-    <div class="kpis" id="kpis"></div>
+    <div class="tabs" id="tabs" role="tablist" aria-label="Views">
+      <button role="tab" data-tab="overview" aria-selected="true" class="on">Overview</button>
+      <button role="tab" data-tab="insights" aria-selected="false">Insights</button>
+    </div>
 
     <div class="filters" id="filters" hidden></div>
+
+    <div class="stack" id="tabOverview">
+    <div class="kpis" id="kpis"></div>
 
     <div class="grid2">
       <article class="card">
@@ -72,6 +78,66 @@
       <div id="mixLegend" class="legend"></div>
       <div class="chart tall"><canvas id="mixChart" role="img" aria-label="Stacked bar chart of spending per month by category"></canvas></div>
     </article>
+    </div>
+
+    <!-- Insights tab -->
+    <div class="stack" id="tabInsights" hidden>
+      <div class="kpis" id="insKpis"></div>
+
+      <article class="card">
+        <header><h2>Highlights</h2><p class="muted small">What stands out in this period</p></header>
+        <ul id="insHighlights" class="highlights"></ul>
+      </article>
+
+      <article class="card">
+        <header><h2>Income vs spending</h2><p class="muted small">Money in next to money out, month by month · click a month to see its transactions</p></header>
+        <div id="cashLegend" class="legend"></div>
+        <div class="chart"><canvas id="cashChart" role="img" aria-label="Bar chart of income and spending per month"></canvas></div>
+        <div id="allocation"></div>
+      </article>
+
+      <article class="card">
+        <header><h2>Category by month</h2><p class="muted small">Darker cells are that category's heavier months · click a cell to see its transactions</p></header>
+        <div class="tablewrap"><table id="gridTable" class="heat"></table></div>
+      </article>
+
+      <div class="grid2">
+        <article class="card">
+          <header><h2>Essentials vs discretionary</h2><p class="muted small" id="splitSub"></p></header>
+          <div id="splitLegend" class="legend"></div>
+          <div class="chart"><canvas id="splitChart" role="img" aria-label="Stacked bar chart of essential and discretionary spending per month"></canvas></div>
+        </article>
+        <article class="card">
+          <header><h2>Spending by account</h2><p class="muted small">Which card or account carries the spending · click to filter</p></header>
+          <div id="acctList" class="catlist"></div>
+        </article>
+      </div>
+
+      <div class="grid2 even">
+        <article class="card">
+          <header><h2>Top merchants</h2><p class="muted small">Net of refunds, with number of purchases · click to see them</p></header>
+          <div id="merchList" class="catlist"></div>
+        </article>
+        <article class="card">
+          <header><h2>Recurring charges</h2><p class="muted small" id="recurSub"></p></header>
+          <div class="tablewrap"><table class="mini">
+            <thead><tr><th>Merchant</th><th class="num">Seen</th><th class="num">Typical</th><th class="num">Total</th></tr></thead>
+            <tbody id="recurBody"></tbody>
+          </table></div>
+        </article>
+      </div>
+
+      <div class="grid2 even">
+        <article class="card">
+          <header><h2>Largest one-off purchases</h2><p class="muted small">The ten biggest single charges, leaving out recurring bills · click to see the merchant</p></header>
+          <div class="tablewrap"><table class="mini"><tbody id="bigBody"></tbody></table></div>
+        </article>
+        <article class="card">
+          <header><h2>Purchase sizes</h2><p class="muted small">How much of the total comes from small versus large purchases</p></header>
+          <div id="sizeList" class="catlist"></div>
+        </article>
+      </div>
+    </div>
 
     <div class="excluded" id="excluded"></div>
 

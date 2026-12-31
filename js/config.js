@@ -1,7 +1,7 @@
 // Static configuration: categories, flow types, built-in keyword rules.
 // Everything here is plain data so it is easy to tweak for your own spending.
 
-export const APP_VERSION = '1.4.0';
+export const APP_VERSION = '1.5.0';
 
 // Display currency / locale for all amounts (locale undefined = browser default).
 export const CURRENCY = 'USD';
@@ -12,6 +12,10 @@ export const CATEGORIES = [
   'Travel', 'Subscriptions', 'Healthcare', 'Entertainment', 'Kids', 'Personal', 'Pets',
   'Insurance', 'Fees & Interest', 'Cash & ATM', 'Other',
 ];
+
+// Categories treated as essentials on the Insights tab; everything else is
+// discretionary. Move names in or out to match how you think about your budget.
+export const ESSENTIALS = ['Housing', 'Groceries', 'Utilities', 'Transportation', 'Healthcare', 'Insurance', 'Kids'];
 
 // Flow types. Only `expense` and `refund` count toward spending totals.
 export const FLOWS = {

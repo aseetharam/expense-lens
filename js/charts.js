@@ -112,3 +112,28 @@ export function renderMix(canvas, { months, series, onPick }) {
     options: opts,
   });
 }
+
+/** Income next to spending for each month: two series on one dollar axis. */
+export function renderCashflow(canvas, { months, income, spend, colors, onPick }) {
+  const surface = css('--surface');
+  const opts = base();
+  opts.interaction = { mode: 'index', intersect: false };
+  opts.plugins.tooltip.callbacks = {
+    title: (items) => monthLabel(months[items[0].dataIndex], true),
+    label: (item) => ` ${item.dataset.label}: ${money(item.parsed.y, 0)}`,
+    footer: (items) => { const i = items[0].dataIndex, net = income[i] - spend[i]; return `${net >= 0 ? 'Kept' : 'Overspent'} ${money(Math.abs(net), 0)}`; },
+  };
+  opts.onClick = (e, _els, chart) => {
+    const hit = chart.getElementsAtEventForMode(e, 'index', { intersect: false }, true);
+    if (hit.length) { const m = months[hit[0].index]; setTimeout(() => onPick(m), 0); }
+  };
+  const bar = (label, data, color) => ({
+    label, data, backgroundColor: color, maxBarThickness: 20, categoryPercentage: 0.7, barPercentage: 0.92,
+    borderColor: surface, borderWidth: { top: 0, right: 1, bottom: 0, left: 1 }, borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom',
+  });
+  mount(canvas, {
+    type: 'bar',
+    data: { labels: months.map((m) => monthLabel(m)), datasets: [bar('Income', income, colors[0]), bar('Spending', spend, colors[1])] },
+    options: opts,
+  });
+}

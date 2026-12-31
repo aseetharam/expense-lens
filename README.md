@@ -41,6 +41,8 @@ js/normalize.js       unified schema, categorization, duplicate + transfer detec
 js/store.js           IndexedDB (data) and localStorage (Web App URL + token)
 js/sync.js            Apps Script client and merge logic
 js/charts.js          Chart.js rendering
+js/analyze.js         Insights calculations (cash flow, recurring charges, merchants)
+js/insights.js        Insights tab rendering
 js/app.js             UI wiring, filters, table, import preview
 manifest.json, sw.js  PWA install + offline
 icons/                app icons
@@ -112,6 +114,14 @@ counts as spending, and the strip under the charts shows how much you paid out
 and how much has come back, so an unpaid claim is easy to spot. Deposits whose
 description mentions a reimbursement or an expense report are marked
 automatically; the purchases themselves you mark by hand. To change the category list or the built-in merchant keywords, edit
+`js/config.js`.
+
+**Insights tab.** A second view next to the Overview: income against spending
+and your savings rate, where each dollar of income went, a category-by-month
+grid, essentials versus discretionary spending, spending per account, top
+merchants, recurring charges, the largest one-off purchases and a breakdown by
+purchase size. Rows, cells and bars are clickable and filter the transaction
+table. Which categories count as essentials is set by `ESSENTIALS` in
 `js/config.js`.
 
 **Drill-down.** Click a month bar, a category row, or a stacked segment; the
