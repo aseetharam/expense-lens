@@ -9,6 +9,7 @@ export const emptyState = () => ({
   rules: [],          // { id, keyword, category, updatedAt }
   tombstones: {},     // id -> deletion timestamp (so deletes survive a sync merge)
   accounts: {},       // account label -> 'credit' | 'bank'
+  profiles: {},       // account label -> { positiveIsOut } remembered from the last import
   lastSync: null,
 });
 

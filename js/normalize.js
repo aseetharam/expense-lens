@@ -156,6 +156,23 @@ export function buildTransactions(parsed, opts, rules = []) {
   return out;
 }
 
+/**
+ * Monthly statements for one account rarely share rows, so duplicates cannot
+ * tell us which account a new file belongs to. Match on the name instead: the
+ * known account whose words all appear in the name guessed from the file
+ * (longest such account wins). Returns the known label or null.
+ */
+export function matchKnownAccount(guess, known) {
+  const words = (s) => String(s).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const have = new Set(words(guess));
+  let best = null, size = 0;
+  for (const name of known) {
+    const w = words(name);
+    if (w.length && w.every((x) => have.has(x)) && w.length > size) { best = name; size = w.length; }
+  }
+  return best;
+}
+
 /** Split incoming rows into new ones and ones already stored (same id). */
 export function dedupe(existing, incoming) {
   const ids = new Set(existing.map((t) => t.id));

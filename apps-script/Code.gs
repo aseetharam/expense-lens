@@ -66,8 +66,7 @@ function doPost(e) {
       case 'pull':
         return json_(Object.assign({ ok: true }, pull_(ss)));
       case 'push':
-        push_(ss, req);
-        return json_({ ok: true, transactions: (req.transactions || []).length, rules: (req.rules || []).length });
+        return json_(Object.assign({ ok: true }, push_(ss, req)));
       default:
         return json_({ ok: false, error: 'Unknown action.' });
     }
@@ -87,11 +86,13 @@ function doGet() {
 function pull_(ss) {
   const tombstones = {};
   read_(ss, SHEETS.deleted).forEach(function (r) { if (r.id) tombstones[r.id] = Number(r.deletedAt) || 0; });
-  let accounts = {};
+  let accounts = {}, profiles = {};
   read_(ss, SHEETS.meta).forEach(function (r) {
     if (r.key === 'accounts') { try { accounts = JSON.parse(r.value); } catch (err) { /* ignore */ } }
+    if (r.key === 'profiles') { try { profiles = JSON.parse(r.value); } catch (err) { /* ignore */ } }
   });
   return {
+    profiles: profiles,
     transactions: read_(ss, SHEETS.transactions).filter(function (t) { return t.id && t.date; }).map(function (t) {
       t.amount = Number(t.amount) || 0;
       t.locked = t.locked === true || String(t.locked).toUpperCase() === 'TRUE';
@@ -109,16 +110,45 @@ function pull_(ss) {
 }
 
 // ------------------------------------------------------------------- push
+// A push MERGES into the Sheet; it never replaces it. Rows already in the Sheet
+// stay unless the request names them in `tombstones` (an explicit delete made
+// in the app). So an empty or out-of-date browser cannot wipe your data, and
+// rows you paste in by hand survive the next sync.
 function push_(ss, req) {
-  const txs = (req.transactions || []).slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+  const current = pull_(ss);
+  const tombstones = current.tombstones;
+  Object.keys(req.tombstones || {}).forEach(function (id) {
+    tombstones[id] = Math.max(Number(req.tombstones[id]) || 0, tombstones[id] || 0);
+  });
+  const txs = mergeById_(current.transactions, req.transactions || [], tombstones)
+    .sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+  const rules = mergeById_(current.rules, req.rules || [], tombstones);
   write_(ss, SHEETS.transactions, txs);
-  write_(ss, SHEETS.rules, req.rules || []);
-  write_(ss, SHEETS.deleted, Object.keys(req.tombstones || {}).map(function (id) { return { id: id, deletedAt: req.tombstones[id] }; }));
+  write_(ss, SHEETS.rules, rules);
+  write_(ss, SHEETS.deleted, Object.keys(tombstones).map(function (id) { return { id: id, deletedAt: tombstones[id] }; }));
   write_(ss, SHEETS.meta, [
-    { key: 'accounts', value: JSON.stringify(req.accounts || {}) },
+    { key: 'accounts', value: JSON.stringify(Object.assign({}, current.accounts, req.accounts || {})) },
+    { key: 'profiles', value: JSON.stringify(Object.assign({}, current.profiles, req.profiles || {})) },
     { key: 'lastPush', value: new Date().toISOString() },
-    { key: 'schema', value: '1' },
+    { key: 'schema', value: '2' },
   ]);
+  return { transactions: txs.length, rules: rules.length };
+}
+
+// Union by id: the incoming record wins unless the Sheet's copy is newer.
+// Records deleted in the app (tombstone at least as new as the record) drop out.
+function mergeById_(existing, incoming, tombstones) {
+  const map = {}, order = [];
+  existing.concat(incoming).forEach(function (r, i) {
+    if (!r || !r.id) return;
+    const cur = map[r.id];
+    if (!cur) { map[r.id] = r; order.push(r.id); return; }
+    const fromRequest = i >= existing.length;
+    if (fromRequest ? (Number(r.updatedAt) || 0) >= (Number(cur.updatedAt) || 0) : (Number(r.updatedAt) || 0) > (Number(cur.updatedAt) || 0)) map[r.id] = r;
+  });
+  return order.map(function (id) { return map[id]; }).filter(function (r) {
+    return !(tombstones[r.id] >= (Number(r.updatedAt) || 0));
+  });
 }
 
 // ---------------------------------------------------------------- helpers

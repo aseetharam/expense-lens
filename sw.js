@@ -3,7 +3,7 @@
 // caches the app's own files and the pinned CDN libraries.
 //
 // Bump VERSION whenever you deploy changed files so clients drop old caches.
-const VERSION = 'v1.5.1';
+const VERSION = 'v1.6.0';
 const CACHE = `expense-lens-${VERSION}`;
 
 const SHELL = [

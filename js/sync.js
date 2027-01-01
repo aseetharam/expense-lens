@@ -45,10 +45,11 @@ export function mergeStates(local, remote) {
     transactions: mergeById(local.transactions, remote.transactions || [], tombstones),
     rules: mergeById(local.rules, remote.rules || [], tombstones),
     accounts: { ...(remote.accounts || {}), ...local.accounts },
+    profiles: { ...(remote.profiles || {}), ...(local.profiles || {}) },
   };
 }
 
-const payload = (s) => ({ transactions: s.transactions, rules: s.rules, tombstones: s.tombstones, accounts: s.accounts });
+const payload = (s) => ({ transactions: s.transactions, rules: s.rules, tombstones: s.tombstones, accounts: s.accounts, profiles: s.profiles || {} });
 
 /** Two-way sync: pull the Sheet, merge with local data, push the merged result back. */
 export async function syncNow(state, settings) {
@@ -58,8 +59,9 @@ export async function syncNow(state, settings) {
   merged.lastSync = Date.now();
   return { state: merged, pulled: merged.transactions.length - state.transactions.length };
 }
-export async function pushOnly(state, settings) { await api(settings, 'push', payload(state)); return { ...state, lastSync: Date.now() }; }
+// There is deliberately no "push only": sending this device's data without
+// merging first is how a Sheet gets wiped by an empty or stale browser.
 export async function pullOnly(state, settings) {
   const r = await api(settings, 'pull');
-  return { ...state, transactions: r.transactions || [], rules: r.rules || [], tombstones: r.tombstones || {}, accounts: { ...state.accounts, ...(r.accounts || {}) }, lastSync: Date.now() };
+  return { ...state, transactions: r.transactions || [], rules: r.rules || [], tombstones: r.tombstones || {}, accounts: { ...state.accounts, ...(r.accounts || {}) }, profiles: { ...(state.profiles || {}), ...(r.profiles || {}) }, lastSync: Date.now() };
 }

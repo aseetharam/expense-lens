@@ -117,6 +117,30 @@ export function renderInsights({ scoped, spend, months, on }) {
     <span class="name"><span>${esc(b.label)}<small>${plural(b.count, 'purchase')}</small></span></span>
     <span class="track"><span class="fill" style="width:${((b.total / bMax) * 100).toFixed(2)}%;display:block"></span></span>
     <span class="amt">${esc(money(b.total, 0))}</span><span class="pct">${bTotal ? pct(b.total / bTotal) : ''}</span></div>`).join('');
+
+  renderCoverage(scoped, months);
+}
+
+/** Rows loaded per account per month, so a missing statement is easy to spot when importing month by month. */
+function renderCoverage(scoped, months) {
+  const by = {};
+  for (const t of scoped) ((by[t.account] ??= {})[t.month] = (by[t.account][t.month] || 0) + 1);
+  const longSpan = new Set(months.map((m) => m.slice(0, 4))).size > 1;
+  const accounts = Object.keys(by).sort();
+  let gaps = 0;
+  const body = accounts.map((a) => {
+    const have = months.filter((m) => by[a][m]);
+    const first = have[0], last = have[have.length - 1];
+    return `<tr><th scope="row">${esc(a)}</th>${months.map((m) => {
+      const n = by[a][m] || 0;
+      if (n) return `<td class="num cell" data-m="${m}" data-acct="${esc(a)}" title="${esc(a)} · ${esc(monthLabel(m, true))}: ${plural(n, 'row')}">${n}</td>`;
+      const gap = m > first && m < last;
+      if (gap) gaps++;
+      return `<td class="num ${gap ? 'gap' : 'zero'}" title="${esc(a)} · ${esc(monthLabel(m, true))}: ${gap ? 'no rows, although the months around it are loaded' : 'nothing loaded'}">${gap ? 'missing' : '·'}</td>`;
+    }).join('')}<td class="num strong">${Object.values(by[a]).reduce((x, y) => x + y, 0).toLocaleString()}</td></tr>`;
+  }).join('');
+  $('coverSub').textContent = `Rows loaded for each account and month${gaps ? ` · ${plural(gaps, 'gap')} flagged: a month with nothing between months that have data` : ' · no gaps found'}`;
+  $('coverTable').innerHTML = `<thead><tr><th>Account</th>${months.map((m) => `<th class="num">${esc(monthLabel(m))}${longSpan ? ` ’${m.slice(2, 4)}` : ''}</th>`).join('')}<th class="num">Rows</th></tr></thead><tbody>${body}</tbody>`;
 }
 
 /** "Where each dollar of income went": one part-to-whole bar with a labelled legend. */

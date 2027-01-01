@@ -43,6 +43,7 @@ js/sync.js            Apps Script client and merge logic
 js/charts.js          Chart.js rendering
 js/analyze.js         Insights calculations (cash flow, recurring charges, merchants)
 js/insights.js        Insights tab rendering
+tools/normalize.mjs   command-line normalizer: statements in, rows for the Sheet out
 js/app.js             UI wiring, filters, table, import preview
 manifest.json, sw.js  PWA install + offline
 icons/                app icons
@@ -116,6 +117,30 @@ description mentions a reimbursement or an expense report are marked
 automatically; the purchases themselves you mark by hand. To change the category list or the built-in merchant keywords, edit
 `js/config.js`.
 
+**Adding statements month by month.** Upload each month's file as it arrives;
+nothing needs to be a full year. The app matches a new file to an account you
+already have by its name (`amex-rakuten-as-2027-01.csv` goes to "Amex Rakuten
+AS"), reuses that account's type and sign convention, and skips rows it has
+seen before, so overlapping downloads are safe. The import preview says which
+account a file will be added to. The **Statement coverage** table at the bottom
+of the Insights tab shows the rows loaded per account and month and flags a
+month that is missing between two loaded ones.
+
+**From the command line.** `tools/normalize.mjs` runs the same parser and
+categorizer outside the browser and prints rows ready to paste into the
+Sheet's `Transactions` tab (Node 18 or newer, no install step, CSV only):
+
+```bash
+node tools/normalize.mjs ~/Downloads/amex-rakuten-as-2027-01.csv > january.tsv
+```
+
+Open `january.tsv`, copy everything, click the first empty cell in column A of
+the `Transactions` tab and paste. Then press **Sync** in the app. Useful
+options: `--account "Name"`, `--kind credit|bank`, `--sign out|in`,
+`--year 2027`, `--rules rules.tsv` (a copy of the `Rules` tab, so your own
+rules apply), `--header` (for an empty sheet) and `--out file.tsv`. Run it with
+`--help` for the full list. Pasting the same statement twice is harmless.
+
 **Insights tab.** A second view next to the Overview: income against spending
 and your savings rate, where each dollar of income went, a category-by-month
 grid, essentials versus discretionary spending, spending per account, top
@@ -151,7 +176,16 @@ devices, connect a Google Sheet that you own.
 **What Sync does.** It pulls the Sheet, merges by `id` (the newer `updatedAt`
 wins; on a tie the Sheet wins, so edits you make directly in the Sheet come
 back), and pushes the merged result. Deletions are tracked in a `Deleted` tab
-so they do not reappear. Settings also has one-way **Push** and **Pull**.
+so they do not reappear. Settings also has **Restore this device from the Sheet**, which replaces the
+local copy and leaves the Sheet alone.
+
+**The Sheet cannot be wiped by a sync.** A push merges into the Sheet: rows
+already there stay unless you removed them explicitly in the app (removing an
+account in Settings, which asks you to type its name). An empty or out-of-date
+browser therefore cannot clear it, and rows you paste in by hand survive. If
+you deployed `Code.gs` before version 1.6, paste the new file into Apps Script
+and publish it with Deploy → Manage deployments → Edit → Version: New version;
+the URL and token stay the same.
 The script creates four tabs: `Transactions`, `Rules`, `Deleted`, `Meta`.
 
 **Security notes**

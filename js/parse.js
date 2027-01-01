@@ -294,7 +294,7 @@ export function guessAccountName(fileName) {
     .replace(/[_\-.]+/g, ' ')
     .replace(/\b\d{6,}\b/g, ' ')
     .replace(/(\D)\d{8,}/g, '$1 ')
-    .replace(/\b(?:activity|statements?|transactions?|export|download|history|csv|pdf|ytd|year ?end|summary|sample|20\d{2}|\d{1,2})\b/gi, ' ')
+    .replace(/\b(?:activity|statements?|transactions?|export|download|history|csv|pdf|ytd|year ?end|summary|sample|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|q[1-4]|20\d{2}|\d{1,2})\b/gi, ' ')
     .replace(/\s+/g, ' ').trim();
   return base ? base.replace(/\b[a-z]/g, (c) => c.toUpperCase()) : 'Account';
 }

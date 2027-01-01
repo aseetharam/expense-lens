@@ -137,6 +137,11 @@
           <div id="sizeList" class="catlist"></div>
         </article>
       </div>
+
+      <article class="card">
+        <header><h2>Statement coverage</h2><p class="muted small" id="coverSub"></p></header>
+        <div class="tablewrap"><table id="coverTable" class="heat"></table></div>
+      </article>
     </div>
 
     <div class="excluded" id="excluded"></div>
@@ -209,8 +214,7 @@
         <span class="muted small" id="setStatus"></span>
       </p>
       <p class="row">
-        <button class="btn" type="button" id="btnPush">Push (overwrite Sheet)</button>
-        <button class="btn" type="button" id="btnPull">Pull (overwrite this device)</button>
+        <button class="btn" type="button" id="btnPull">Restore this device from the Sheet</button>
       </p>
       <p class="muted small" id="lastSync"></p>
 
@@ -219,7 +223,7 @@
       <p class="row">
         <button class="btn" type="button" id="btnExport">Export CSV</button>
         <button class="btn" type="button" id="btnSample2">Load sample data</button>
-        <button class="btn danger" type="button" id="btnClear">Delete everything here</button>
+        <button class="btn danger" type="button" id="btnClear">Clear this device</button>
       </p>
       <p class="muted small" id="appInfo"></p>
     </div>

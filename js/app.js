@@ -4,11 +4,11 @@
 import { APP_VERSION, CATEGORIES, FLOWS, isCounted } from './config.js';
 import { parseFile } from './parse.js';
 import {
-  buildTransactions, dedupe, detectPairs, suggestAccount, applyTarget, classify, matchRule,
+  buildTransactions, dedupe, detectPairs, suggestAccount, matchKnownAccount, applyTarget, classify, matchRule,
   cleanMerchant, NON_SPEND,
 } from './normalize.js';
 import { loadState, saveState, emptyState, loadSettings, saveSettings } from './store.js';
-import { api, syncNow, pushOnly, pullOnly } from './sync.js';
+import { api, syncNow, pullOnly } from './sync.js';
 import { renderTrend, renderMix, money, monthLabel, css } from './charts.js';
 import { renderInsights } from './insights.js';
 
@@ -364,9 +364,14 @@ async function handleFiles(files) {
   // If the rows already exist under another label, reuse that label so duplicates are caught.
   for (const p of pending) {
     if (!p.parsed) continue;
-    const known = suggestAccount(state.transactions, buildTransactions(p.parsed, p.opts, state.rules));
-    if (known) { p.opts.account = known; p.opts.accountKind = state.accounts[known] || p.opts.accountKind; }
-    else if (state.accounts[p.opts.account]) p.opts.accountKind = state.accounts[p.opts.account];
+    // ...or, for a new month with no overlapping rows, match the file name to an account you already have.
+    const known = suggestAccount(state.transactions, buildTransactions(p.parsed, p.opts, state.rules))
+      || matchKnownAccount(p.opts.account, Object.keys(state.accounts));
+    if (known) { p.opts.account = known; p.known = true; }
+    // Reuse what worked last time for this account: its type and its sign convention.
+    if (state.accounts[p.opts.account]) p.opts.accountKind = state.accounts[p.opts.account];
+    const remembered = state.profiles?.[p.opts.account];
+    if (remembered && p.parsed.needsSign && typeof remembered.positiveIsOut === 'boolean') p.opts.positiveIsOut = remembered.positiveIsOut;
   }
   buildImportDialog();
   $('dlgImport').showModal();
@@ -394,7 +399,8 @@ function fileStats(p) {
   const income = p.txs.filter((t) => t.flowType === 'income').length;
   return `${p.txs.length} rows · ${range(dates[0])} – ${range(dates[dates.length - 1])} · <b>${esc(money(sum(spend)))}</b> spending in ${spend.length} rows`
     + (moved ? ` · ${moved} payments/transfers excluded` : '') + (income ? ` · ${income} income rows excluded` : '')
-    + (p.dupes ? ` · <b>${p.dupes} already imported</b> (will be skipped)` : '');
+    + (p.dupes ? ` · <b>${p.dupes} already imported</b> (will be skipped)` : '')
+    + (state.accounts[p.opts.account.trim()] ? ` · adds to <b>${esc(p.opts.account.trim())}</b>, which has ${state.transactions.filter((t) => t.account === p.opts.account.trim()).length.toLocaleString()} rows` : ' · new account');
 }
 
 function fileSample(p) {
@@ -446,6 +452,7 @@ function commitImport() {
     if (!p.parsed) continue;
     const name = p.opts.account.trim() || 'Account';
     state.accounts[name] = p.opts.accountKind;
+    if (p.parsed.needsSign) (state.profiles ??= {})[name] = { positiveIsOut: !!p.opts.positiveIsOut };
     for (const t of p.fresh) { delete state.tombstones[t.id]; state.transactions.push(t); }
   }
   const flagged = detectPairs(state.transactions, state.accounts);
@@ -589,7 +596,8 @@ function wire() {
     const el = e.target.closest('[data-m], [data-search], [data-account]');
     if (!el) return;
     const go = (change) => { Object.assign(filter, change, { limit: PAGE }); render(); scrollToTable(); };
-    if (el.dataset.m) go({ month: el.dataset.m, category: el.dataset.c || null, view: 'spend' });
+    if (el.dataset.acct) go({ month: el.dataset.m, category: null, account: el.dataset.acct, view: 'all' });
+    else if (el.dataset.m) go({ month: el.dataset.m, category: el.dataset.c || null, view: 'spend' });
     else if (el.dataset.search) { $('search').value = el.dataset.search; go({ search: el.dataset.search, month: null, category: null, view: 'spend' }); }
     else go({ account: el.dataset.account, month: null, category: null, view: 'spend' });
   };
@@ -654,17 +662,20 @@ function wire() {
     try { const r = await api(settings, 'ping'); $('setStatus').textContent = `Connected to “${r.spreadsheet}” (${r.transactions} rows).`; }
     catch (e) { $('setStatus').textContent = e.message; }
   };
-  $('btnPush').onclick = () => { readSettingsForm(); if (confirm('Replace everything in the Google Sheet with the data on this device?')) runSync(() => pushOnly(state, settings), 'Sheet overwritten from this device'); };
-  $('btnPull').onclick = () => { readSettingsForm(); if (confirm('Replace everything on this device with the data in the Google Sheet?')) runSync(() => pullOnly(state, settings), 'This device now mirrors the Sheet'); };
+  $('btnPull').onclick = () => { readSettingsForm(); if (confirm('Replace everything on this device with the data in the Google Sheet? The Sheet is not changed.')) runSync(() => pullOnly(state, settings), 'This device now mirrors the Sheet'); };
   $('btnExport').onclick = exportCsv;
   $('btnClear').onclick = async () => {
-    if (!confirm('Delete all transactions and rules stored in this browser? Your Google Sheet is not touched.')) return;
+    if (!confirm('Clear the transactions and rules stored in this browser? Your Google Sheet is not touched, and the next Sync brings everything back from it.')) return;
     state = emptyState(); filter.month = filter.category = null; filter.year = 'all';
     await dataChanged(); renderSettingsInfo();
   };
   $('acctManage').onclick = (e) => {
     const name = e.target.dataset.remove;
-    if (!name || !confirm(`Remove all transactions imported for “${name}”? This also removes them from the Sheet on the next sync.`)) return;
+    if (!name) return;
+    // Deliberately awkward: this is the one action that also deletes rows from the Sheet.
+    const typed = prompt(`This removes every transaction imported for “${name}”, here and from the Google Sheet on the next sync.\n\nType the account name to confirm:`);
+    if (typed === null) return;
+    if (typed.trim() !== name) { toast('Name did not match — nothing was removed.'); return; }
     const now = Date.now();
     for (const t of state.transactions) if (t.account === name) state.tombstones[t.id] = now;
     state.transactions = state.transactions.filter((t) => t.account !== name);
