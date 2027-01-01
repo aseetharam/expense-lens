@@ -15,7 +15,7 @@
 
 import {
   CATEGORIES, BUILTIN_RULES, ISSUER_CATEGORY_MAP, RX_PAYMENT_CARD_SIDE, RX_PAYMENT_BANK_SIDE,
-  RX_TRANSFER, RX_REFUND, RX_INCOME, RX_MOVEMENT_HINT, RX_CASHBACK, RX_DIVIDEND, RX_REIMBURSE, RX_INVEST,
+  RX_TRANSFER, RX_REFUND, RX_INCOME, RX_MOVEMENT_HINT, RX_CASHBACK, RX_DIVIDEND, RX_REIMBURSE, RX_INVEST, MERCHANT_ALIASES,
 } from './config.js';
 
 // Targets that take a row out of spending, and the flow type each one sets.
@@ -46,11 +46,15 @@ function hash(str) { // cyrb53
 
 // --------------------------------------------------------------- merchant
 export function cleanMerchant(desc) {
-  let s = ' ' + normDesc(desc) + ' ';
+  let s = ' ' + normDesc(desc).replace(/&AMP;/g, '&') + ' ';
   s = s
+    .replace(/\bREF:\s?\S+\s+AUTH:.*$/g, ' ')                       // "Ref:000123 Auth:456 PurchDate:..." tails
+    .replace(/\bNULL\b|\bX{3,}[\d-]*\b/g, ' ')                       // "null XXXXXXXXXXXX1234" card masks
+    .replace(/^\s*(?:ACH (?:DEPOSIT|WITHDRAWAL)|PREAUTHORIZED (?:DEPOSIT|WITHDRAWAL)|GGLPAY|APLPAY)\b/g, ' ')
     .replace(/\b(?:PURCHASE AUTHORIZED ON|RECURRING PAYMENT AUTHORIZED ON|CHECKCARD|CHECK CARD|DEBIT CARD PURCHASE|POS DEBIT|POS PURCHASE|DEBIT PURCHASE|CARD PURCHASE|RECURRING|REFUND FROM|VISA DDA PUR|ACH DEBIT|ACH CREDIT|PPD ID:?|WEB ID:?|ORIG CO NAME:?)\b/g, ' ')
     .replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, ' ')
-    .replace(/^\s*(?:SQ|TST|SP|PY|PP|PAYPAL|IN|CKE|DD|FS|EB|WWW)\s?\*\s?/g, ' ')
+    .replace(/^\s*(?:PAYPAL|CTLP|[A-Z0-9]{2,3})\s?\*\s?(?=\S)/g, ' ') // processor prefixes: SQ *, TST*, PAYPAL *, MED*
+    .replace(/^\s*SP\s(?=\S+\s)/g, ' ')
     .replace(/(?<=\S)\s\S+\.COM\/BILL\b|\s(?:HELP|WWW)\.\S+/g, ' ')
     .replace(/\.COM(?:\/BILL)?\b/g, ' ')
     .replace(/\*(?=[A-Z0-9]*\d)[A-Z0-9]{6,}\b/g, ' ') // order ids after an asterisk, not merchant names
@@ -65,6 +69,15 @@ export function cleanMerchant(desc) {
   if (!s) s = normDesc(desc);
   // Title-case for display.
   return s.toLowerCase().replace(/(^|[\s\-/&.])([a-z])/g, (_, a, b) => a + b.toUpperCase()).slice(0, 48);
+}
+
+/** Display name for a description: your rule's name, else a well-known merchant, else the cleaned-up text. */
+export function merchantName(desc, rules = []) {
+  const rule = matchRule(desc, rules, 'merchant');
+  if (rule) return String(rule.merchant).trim().slice(0, 48);
+  const d = normDesc(desc);
+  for (const [rx, name] of MERCHANT_ALIASES) if (rx.test(d)) return name;
+  return cleanMerchant(desc);
 }
 
 // ---------------------------------------------------------- categorization
@@ -85,11 +98,15 @@ export function builtinCategory(desc, hint) {
   return 'Other';
 }
 
-/** Longest matching custom rule, or null. Rules are { id, keyword, category }. */
-export function matchRule(desc, rules) {
+/**
+ * Longest matching custom rule that sets `field`, or null.
+ * Rules are { id, keyword, category?, merchant? }: a rule may set a category, a merchant name, or both.
+ */
+export function matchRule(desc, rules, field = 'category') {
   const d = normDesc(desc);
   let best = null;
   for (const r of rules) {
+    if (!r[field]) continue;
     const k = normDesc(r.keyword);
     if (k && d.includes(k) && (!best || k.length > normDesc(best.keyword).length)) best = r;
   }
@@ -147,7 +164,7 @@ export function buildTransactions(parsed, opts, rules = []) {
     const n = (seen.get(key) || 0) + 1; // identical rows inside one file are real, keep each
     seen.set(key, n);
     const tx = {
-      id: `t_${hash(key)}_${n}`, date, month: date.slice(0, 7), merchant: cleanMerchant(r.desc), description: r.desc,
+      id: `t_${hash(key)}_${n}`, date, month: date.slice(0, 7), merchant: merchantName(r.desc, rules), description: r.desc,
       amount, account: opts.account, category: 'Other', flowType: 'expense', source: parsed.name, locked: false, updatedAt: now,
     };
     classify(tx, rules, opts.accountKind, r.hint);

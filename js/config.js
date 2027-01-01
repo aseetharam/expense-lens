@@ -1,7 +1,7 @@
 // Static configuration: categories, flow types, built-in keyword rules.
 // Everything here is plain data so it is easy to tweak for your own spending.
 
-export const APP_VERSION = '1.7.0';
+export const APP_VERSION = '1.8.0';
 
 // Display currency / locale for all amounts (locale undefined = browser default).
 export const CURRENCY = 'USD';
@@ -217,3 +217,139 @@ export const RX_INCOME = /PAYROLL|DIRECT DEP|DIR DEP|SALARY|PAYCHECK|INTEREST PA
 // Loose hint used only when pairing equal-and-opposite rows across accounts.
 export const RX_MOVEMENT_HINT = /PAYMENT|PYMT|PMT|TRANSFER|XFER|AUTOPAY|EPAY|E-PAY|ACH|ONLINE|WITHDRAWAL|DEPOSIT/i;
 export const RX_BANK_HINT = /PAYROLL|DIRECT DEP|\bATM\b|\bCHECK ?#?\d+|ACH (?:DEBIT|CREDIT)|DEBIT CARD|POS (?:DEBIT|PURCHASE)|CHECKCARD|OVERDRAFT|ZELLE/i;
+
+/**
+ * Display names for well-known merchants, so "AMAZON MKTPL*5A1A394D1",
+ * "Amazon.com*B55JX47Y1" and "AMZN Mktp" all group as "Amazon". Tested in
+ * order against the upper-cased description; the first match wins, so put the
+ * specific name (Amazon Prime) above the general one (Amazon). Your own rules
+ * with a merchant name win over this list.
+ */
+export const MERCHANT_ALIASES = [
+  // Card payments, rewards and money movement
+  [/CHASE CREDIT CRD ?RWRD|CHASE.*RWRD RDM/, 'Chase Rewards'],
+  [/CHASE CREDIT CRD ?AUTOPAY|CHASE CARD.*PAYMENT/, 'Chase Card Payment'],
+  [/CITICARDS CASH REWARD/, 'Citi Cash Rewards'],
+  [/CITI (?:AUTOPAY|CARD ONLINE)/, 'Citi Card Payment'],
+  [/DISCOVER CAP ?ONE ?CRCARDPMT/, 'Discover Card Payment'],
+  [/CAPITAL ONE CARD REWARDS/, 'Capital One Rewards'],
+  [/CAP(?:ITAL)? ONE ?(?:CRCARDPMT|AUTOPAY|ONLINE PMT|MOBILE PMT)/, 'Capital One Card Payment'],
+  [/CAPITAL ONE TRANSFER/, 'Capital One Transfer'],
+  [/DISCOVER CASH ?AWARD/, 'Discover Cashback'],
+  [/DISCOVER E-PAYMENT|DIRECTPAY FULL BALANCE/, 'Discover Card Payment'],
+  [/AMEX EPAYMENT/, 'Amex Card Payment'],
+  [/VANGUARD/, 'Vanguard'],
+  [/FID BKG SVC|FIDELITY/, 'Fidelity'],
+  [/COINBASE/, 'Coinbase'],
+  [/VENMO/, 'Venmo'],
+  [/IRS TREAS/, 'IRS Tax Refund'],
+  [/HONDA PMT/, 'Honda Financial'],
+  [/BLUEBIRD/, 'Bluebird'],
+  // Amazon family
+  [/REDEEM CASH ?BACK/, 'Cash Back Redemption'],
+  [/AMAZON PRIME|PRIME VIDEO/, 'Amazon Prime'],
+  [/AMZN DIGITAL|AMAZON DIGITAL|KINDLE/, 'Amazon Digital'],
+  [/AMZ\*WOOT|\bWOOT\b/, 'Woot'],
+  [/AMAZON|AMZN/, 'Amazon'],
+  // Warehouse, grocery, general stores
+  [/SAM'?S ?CLUB.*\bGAS\b/, "Sam's Club Gas"],
+  [/SAM'?S ?CLUB|SAMS STORE|SAMS\.COM/, "Sam's Club"],
+  [/COSTCO GAS/, 'Costco Gas'],
+  [/COSTCO/, 'Costco'],
+  [/WAL-?MART|WM SUPERCENTER/, 'Walmart'],
+  [/\bTARGET\b/, 'Target'],
+  [/\bALDI\b/, 'Aldi'],
+  [/HY-?VEE/, 'Hy-Vee'],
+  [/TRADER JOE/, "Trader Joe's"],
+  [/WHOLE ?FOODS|\bWHOLEFDS\b/, 'Whole Foods'],
+  [/\bKROGER\b/, 'Kroger'],
+  [/\bMEIJER\b/, 'Meijer'],
+  [/WALGREENS/, 'Walgreens'],
+  [/\bCVS\b/, 'CVS'],
+  [/DOLLAR ?TREE/, 'Dollar Tree'],
+  [/FIVE BELOW/, 'Five Below'],
+  // Home, hardware, auto
+  [/LOWE'?S\b/, "Lowe's"],
+  [/HOME DEPOT/, 'Home Depot'],
+  [/MENARDS/, 'Menards'],
+  [/HARBOR FREIGHT/, 'Harbor Freight'],
+  [/\bIKEA\b/, 'IKEA'],
+  [/HOMEGOODS/, 'HomeGoods'],
+  [/BED BATH|BEYOND, INC/, 'Bed Bath & Beyond'],
+  [/AUTOZONE/, 'AutoZone'],
+  [/O'?REILLY/, "O'Reilly Auto Parts"],
+  // Clothing, hobby, electronics, pets
+  [/BEST ?BUY/, 'Best Buy'],
+  [/KOHL'?S/, "Kohl's"],
+  [/OLD ?NAVY/, 'Old Navy'],
+  [/T ?J ?MAXX/, 'TJ Maxx'],
+  [/HOBBY-? ?LOBBY/, 'Hobby Lobby'],
+  [/MICHAELS/, 'Michaels'],
+  [/DICK'?S ?SPORTING/, "Dick's Sporting Goods"],
+  [/SKECHERS/, 'Skechers'],
+  [/BROOKS SPORTS/, 'Brooks'],
+  [/PATAGONIA/, 'Patagonia'],
+  [/\bULTA\b/, 'Ulta'],
+  [/PETSMART/, 'PetSmart'],
+  [/\bPETCO\b/, 'Petco'],
+  [/ZENNI/, 'Zenni Optical'],
+  [/GARMIN/, 'Garmin'],
+  [/LOGITECH/, 'Logitech'],
+  [/NINTENDO/, 'Nintendo'],
+  [/STEAMGAMES|STEAM PURCHASE/, 'Steam'],
+  [/POKEMON ?CENT/, 'Pokemon Center'],
+  [/ALIEXPRESS|ALIPAY/, 'AliExpress'],
+  [/\bTEMU\b/, 'Temu'],
+  [/GROUPON/, 'Groupon'],
+  [/SHUTTERFLY/, 'Shutterfly'],
+  [/SCHOLASTIC/, 'Scholastic Book Fairs'],
+  [/JOSTENS/, 'Jostens'],
+  // Eating out
+  [/CHIPOTLE/, 'Chipotle'],
+  [/PANERA/, 'Panera Bread'],
+  [/OLIVE GARDEN/, 'Olive Garden'],
+  [/TACO BELL/, 'Taco Bell'],
+  [/PAPA JOHN/, "Papa John's"],
+  [/NOODLES (?:AND|&) CO/, 'Noodles & Company'],
+  [/CULVER'?S/, "Culver's"],
+  [/COLD ?STONE/, 'Cold Stone Creamery'],
+  [/SCOOTER'?S COFFEE/, "Scooter's Coffee"],
+  [/STARBUCKS/, 'Starbucks'],
+  [/MCDONALD/, "McDonald's"],
+  [/DOORDASH/, 'DoorDash'],
+  // Fuel and charging
+  [/CASEY'?S/, "Casey's"],
+  [/KWIK (?:STAR|TRIP)/, 'Kwik Star'],
+  [/MAVERIK/, 'Maverik'],
+  [/PHILLIPS 66/, 'Phillips 66'],
+  [/CHARGEPOINT/, 'ChargePoint'],
+  [/EV CONNECT/, 'EV Connect'],
+  [/RED E CHARGING/, 'Red E Charging'],
+  // Subscriptions, phone, software
+  [/NETFLIX/, 'Netflix'],
+  [/YOUTUBE ?PREMI/, 'YouTube Premium'],
+  [/GOOGLE ?\*? ?FI\b/, 'Google Fi'],
+  [/GOOGLE ONE/, 'Google One'],
+  [/GOOGLE STORE/, 'Google Store'],
+  [/ANTHROPIC|CLAUDE\.AI/, 'Anthropic (Claude)'],
+  [/OPENAI|CHATGPT/, 'OpenAI'],
+  [/BITWARDEN/, 'Bitwarden'],
+  [/T-? ?MOBILE/, 'T-Mobile'],
+  [/US MOBILE/, 'US Mobile'],
+  [/\bSTARZ\b/, 'Starz'],
+  [/\bBBC\b/, 'BBC'],
+  [/SPOTIFY/, 'Spotify'],
+  [/WIKIPEDIA|WIKIMED/, 'Wikipedia'],
+  [/FREETAXUSA/, 'FreeTaxUSA'],
+  // Travel, services
+  [/\bLYFT\b/, 'Lyft'],
+  [/\bUBER\b/, 'Uber'],
+  [/SMARTRIP/, 'SmarTrip'],
+  [/HAMPTON INN/, 'Hampton Inn'],
+  [/HOLIDAY INN/, 'Holiday Inn'],
+  [/^HILTON\b/, 'Hilton'],
+  [/\bUSPS\b/, 'USPS'],
+  [/GREAT CLIPS/, 'Great Clips'],
+  [/CINEMARK/, 'Cinemark'],
+  [/PROGRESSIVE/, 'Progressive Insurance'],
+];

@@ -31,7 +31,11 @@ function mergeById(local, remote, tombstones) {
   const map = new Map(local.map((r) => [r.id, r]));
   for (const r of remote) {
     const mine = map.get(r.id);
-    if (!mine || (r.updatedAt || 0) >= (mine.updatedAt || 0)) map.set(r.id, r);
+    if (!mine || (r.updatedAt || 0) >= (mine.updatedAt || 0)) {
+      // A Sheet backend from before merchant names has no such column: keep this device's name for the same version of a rule.
+      const keep = mine && mine.merchant && !r.merchant && (r.updatedAt || 0) === (mine.updatedAt || 0);
+      map.set(r.id, keep ? { ...r, merchant: mine.merchant } : r);
+    }
   }
   return [...map.values()].filter((r) => !(tombstones[r.id] >= (r.updatedAt || 0)));
 }

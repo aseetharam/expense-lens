@@ -37,7 +37,7 @@ const SHEETS = {
     cols: ['id', 'date', 'month', 'merchant', 'description', 'amount', 'account', 'category', 'flowType', 'source', 'locked', 'updatedAt'],
     text: ['id', 'date', 'month', 'merchant', 'description', 'account', 'category', 'flowType', 'source'],
   },
-  rules: { name: 'Rules', cols: ['id', 'keyword', 'category', 'updatedAt'], text: ['id', 'keyword', 'category'] },
+  rules: { name: 'Rules', cols: ['id', 'keyword', 'category', 'merchant', 'updatedAt'], text: ['id', 'keyword', 'category', 'merchant'] },
   deleted: { name: 'Deleted', cols: ['id', 'deletedAt'], text: ['id'] },
   meta: { name: 'Meta', cols: ['key', 'value'], text: ['key', 'value'] },
 };

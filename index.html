@@ -295,12 +295,18 @@
 <!-- Rules -------------------------------------------------------------------->
 <dialog id="dlgRules">
   <form method="dialog">
-    <header><h2>Category rules</h2><button class="x" type="button" data-close aria-label="Close">×</button></header>
+    <header><h2>Rules</h2><button class="x" type="button" data-close aria-label="Close">×</button></header>
     <div class="body">
-      <p class="muted small">When a description contains the keyword, the transaction gets that category — on every
-        future upload too. Your rules win over the built-in merchant list; the longest matching keyword wins.</p>
+      <p class="muted small">When a description contains the keyword, the transaction gets that merchant name, that
+        category, or both — on every future upload too. Your rules win over the built-in lists; the longest matching
+        keyword wins.</p>
+      <p class="row">
+        <button class="btn" type="button" id="btnAddRule">Add a rule</button>
+        <button class="btn" type="button" id="btnImportRules" title="A TSV or CSV file with keyword, merchant and category columns">Import rules…</button>
+        <button class="btn" type="button" id="btnRefreshNames" title="Recompute the merchant name of every row from its description">Update names on existing rows</button>
+        <input type="file" id="ruleFile" accept=".tsv,.csv,.txt,text/csv,text/tab-separated-values" hidden>
+      </p>
       <div id="rulesList"></div>
-      <p><button class="btn" type="button" id="btnAddRule">Add a rule</button></p>
     </div>
   </form>
 </dialog>
@@ -311,6 +317,9 @@
     <div class="body">
       <label>When the description contains
         <input id="ruleKeyword" class="control" type="text" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Show the merchant as <span class="muted small">(optional)</span>
+        <input id="ruleMerchant" class="control" type="text" maxlength="48" placeholder="e.g. Amazon" autocomplete="off" spellcheck="false">
       </label>
       <label>Categorize as
         <select id="ruleCategory" class="control"></select>

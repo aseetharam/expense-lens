@@ -1,3 +1,4 @@
 .claude/
 secret.txt
 *.kate-swp
+my-rules*.tsv

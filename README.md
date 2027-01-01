@@ -142,6 +142,19 @@ options: `--account "Name"`, `--kind credit|bank`, `--sign out|in`,
 rules apply), `--header` (for an empty sheet) and `--out file.tsv`. Run it with
 `--help` for the full list. Pasting the same statement twice is harmless.
 
+**Merchant names.** Statements spell one merchant many ways ("AMAZON
+MKTPL*5A1A394D1", "Amazon.com*B55JX47Y1"). Names are standardized in three
+steps: your own rules first, then a built-in list of well-known merchants
+(`MERCHANT_ALIASES` in `js/config.js`), then a general cleanup that strips
+order numbers, card masks, payment-processor prefixes and state codes. A rule
+in the Rules dialog can set a merchant name, a category, or both. **Import
+rules…** loads many at once from a TSV or CSV file whose first row has
+`keyword`, `merchant` and `category` columns (either of the last two may be
+blank), and **Update names on existing rows** recomputes the name of every row
+already loaded. The command-line script accepts the same file with `--rules`.
+Rules with merchant names need the current `apps-script/Code.gs` deployed to
+sync them to the Sheet.
+
 **Monthly tab.** One month at a time, with a month picker (arrows step to
 the previous or next month that has data). It shows that month's spending,
 income, amount kept and average per day; how each category compares with your

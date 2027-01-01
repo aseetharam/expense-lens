@@ -173,7 +173,7 @@ dialog select.control { width: 100%; }
 .note { font-size: 13px; color: var(--ink-2); }
 .note.warn::before { content: "⚠ "; }
 
-.rule { display: grid; grid-template-columns: minmax(0, 1fr) 150px auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--hair); }
+.rule { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 150px auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--hair); }
 .rule code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acct { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--hair); font-size: 14px; }
 
@@ -213,7 +213,7 @@ dialog select.control { width: 100%; }
   td .d { max-width: 100%; }
   td.date { font-size: 12px; }
   .chart { height: 220px; } .chart.tall { height: 280px; }
-  .rule { grid-template-columns: minmax(0, 1fr) 120px auto; }
+  .rule { grid-template-columns: minmax(0, 1fr) auto; } .rule code { grid-column: 1 / -1; }
 }
 
 /* ---------- tabs + Insights ---------- */
@@ -285,3 +285,4 @@ table.heat td.gap { color: var(--danger); font-size: 12px; }
   .catrow.vs { grid-template-columns: minmax(0, 1.2fr) minmax(20px, .8fr) 64px 62px; gap: 6px; }
   .monthbar select { flex: 1; min-width: 0; } .monthbar #monNote { flex-basis: 100%; margin-left: 0; }
 }
+.rule input { min-width: 0; padding: 6px 8px; }

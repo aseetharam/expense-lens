@@ -5,7 +5,7 @@ import { APP_VERSION, CATEGORIES, FLOWS, isCounted } from './config.js';
 import { parseFile } from './parse.js';
 import {
   buildTransactions, dedupe, detectPairs, suggestAccount, matchKnownAccount, applyTarget, classify, matchRule,
-  cleanMerchant, NON_SPEND,
+  cleanMerchant, merchantName, NON_SPEND,
 } from './normalize.js';
 import { loadState, saveState, emptyState, loadSettings, saveSettings } from './store.js';
 import { api, syncNow, pullOnly } from './sync.js';
@@ -342,21 +342,65 @@ const ruleMatches = (keyword) => {
   return k ? state.transactions.filter((t) => t.description.toUpperCase().replace(/\s+/g, ' ').includes(k)) : [];
 };
 
-function saveRule({ id, keyword, category }) {
+/**
+ * Create or update a rule. A rule sets a category, a merchant name, or both;
+ * pass undefined for the one to leave as it is. Matching rows are updated now.
+ * Returns the number of rows changed. `quiet` skips saving and the toast (used by imports).
+ */
+function saveRule({ id, keyword, category, merchant }, quiet = false) {
   const k = keyword.toUpperCase().replace(/\s+/g, ' ').trim();
-  if (!k) return;
+  if (!k) return 0;
   const now = Date.now();
   let rule = state.rules.find((r) => r.id === id) || state.rules.find((r) => r.keyword === k);
-  if (rule) Object.assign(rule, { keyword: k, category, updatedAt: now });
-  else state.rules.push((rule = { id: 'r_' + now.toString(36) + Math.random().toString(36).slice(2, 6), keyword: k, category, updatedAt: now }));
+  const next = { category: category ?? rule?.category ?? '', merchant: (merchant ?? rule?.merchant ?? '').trim().slice(0, 48) };
+  if (!next.category && !next.merchant) return 0;
+  if (rule) Object.assign(rule, { keyword: k, ...next, updatedAt: now });
+  else state.rules.push((rule = { id: 'r_' + now.toString(36) + Math.random().toString(36).slice(2, 8), keyword: k, ...next, updatedAt: now }));
   let n = 0;
   for (const t of ruleMatches(k)) {
-    if (matchRule(t.description, state.rules) !== rule) continue; // a longer rule owns this one
-    if (t.category !== category) { applyTarget(t, category); t.updatedAt = now; n++; }
-    t.locked = false; // the rule now speaks for this merchant
+    let changed = false;
+    if (next.category && matchRule(t.description, state.rules) === rule) { // unless a longer rule owns this one
+      if (t.category !== next.category) { applyTarget(t, next.category); changed = true; }
+      t.locked = false; // the rule now speaks for this merchant
+    }
+    const name = merchantName(t.description, state.rules);
+    if (t.merchant !== name) { t.merchant = name; changed = true; }
+    if (changed) { t.updatedAt = now; n++; }
   }
+  if (!quiet) { dataChanged(); toast(`Rule saved · ${n} transaction${n === 1 ? '' : 's'} updated`); }
+  return n;
+}
+
+/** Rules from a TSV/CSV file with a "keyword" column and "merchant" and/or "category" columns. */
+async function importRules(file) {
+  const table = globalThis.Papa.parse((await file.text()).replace(/^\uFEFF/, ''), { skipEmptyLines: 'greedy' }).data;
+  const header = (table[0] || []).map((h) => String(h).trim().toLowerCase());
+  const k = header.indexOf('keyword'), m = header.indexOf('merchant'), c = header.indexOf('category');
+  if (k < 0 || (m < 0 && c < 0)) { toast('That file needs a “keyword” column and a “merchant” or “category” column in its first row.'); return; }
+  const cell = (row, i) => (i < 0 ? '' : String(row[i] ?? '').trim());
+  let rules = 0, rows = 0, skipped = 0;
+  for (const row of table.slice(1)) {
+    const keyword = cell(row, k), merchant = cell(row, m);
+    let category = cell(row, c);
+    if (category && !CATEGORIES.includes(category) && !NON_SPEND[category]) category = '';
+    if (keyword.length < 2 || (!merchant && !category)) { skipped++; continue; }
+    rows += saveRule({ keyword, merchant: merchant || undefined, category: category || undefined }, true);
+    rules++;
+  }
+  dataChanged(); renderRules();
+  toast(`${rules} rule${rules === 1 ? '' : 's'} imported · ${rows} transaction${rows === 1 ? '' : 's'} updated${skipped ? ` · ${skipped} line${skipped === 1 ? '' : 's'} skipped` : ''}`);
+}
+
+/** Recompute every row's merchant name from its description (your rules, then the built-in names). */
+function refreshNames() {
+  const todo = state.transactions.filter((t) => merchantName(t.description, state.rules) !== t.merchant);
+  if (!todo.length) { toast('Every merchant name is already up to date.'); return; }
+  const eg = todo.slice(0, 3).map((t) => `${t.merchant} → ${merchantName(t.description, state.rules)}`).join('\n');
+  if (!confirm(`${todo.length.toLocaleString()} of ${state.transactions.length.toLocaleString()} rows will get a new merchant name, for example:\n\n${eg}\n\nNames you typed by hand in the Sheet for these rows will be replaced. Continue?`)) return;
+  const now = Date.now();
+  for (const t of todo) { t.merchant = merchantName(t.description, state.rules); t.updatedAt = now; }
   dataChanged();
-  toast(`Rule saved · ${n} transaction${n === 1 ? '' : 's'} recategorized`);
+  toast(`${todo.length.toLocaleString()} merchant name${todo.length === 1 ? '' : 's'} updated`);
 }
 
 function deleteRule(id) {
@@ -366,7 +410,9 @@ function deleteRule(id) {
   state.rules = state.rules.filter((r) => r.id !== id);
   state.tombstones[id] = now;
   for (const t of ruleMatches(rule.keyword)) {
-    if (t.locked) continue;
+    const name = merchantName(t.description, state.rules);
+    if (t.merchant !== name) { t.merchant = name; t.updatedAt = now; }
+    if (t.locked || !rule.category) continue;
     const before = t.category;
     classify(t, state.rules, state.accounts[t.account] || 'credit');
     if (t.category !== before) t.updatedAt = now;
@@ -555,14 +601,18 @@ function readSettingsForm() {
 
 function renderRules() {
   $('rulesList').innerHTML = state.rules.length ? state.rules.slice().sort((a, b) => a.keyword.localeCompare(b.keyword)).map((r) =>
-    `<div class="rule" data-id="${esc(r.id)}"><code title="${esc(r.keyword)}">${esc(r.keyword)}</code><select class="control" aria-label="Category for ${esc(r.keyword)}">${targetOptions(r.category)}</select><button class="btn danger" type="button" data-del>Delete</button></div>`).join('')
-    : '<p class="muted small">No custom rules yet. Change a category in the table and choose “Always do this…”, or add one here.</p>';
+    `<div class="rule" data-id="${esc(r.id)}"><code title="${esc(r.keyword)}">${esc(r.keyword)}</code><input class="control" type="text" value="${esc(r.merchant || '')}" placeholder="Name as is" aria-label="Merchant name for ${esc(r.keyword)}" autocomplete="off" spellcheck="false"><select class="control" aria-label="Category for ${esc(r.keyword)}">${ruleOptions(r.category)}</select><button class="btn danger" type="button" data-del>Delete</button></div>`).join('')
+    : '<p class="muted small">No rules yet. Change a category in the table and choose “Always do this…”, add one here, or import a file.</p>';
 }
+
+const ruleOptions = (category) => `<option value=""${category ? '' : ' selected'}>Category as is</option>${targetOptions(category || '')}`;
 
 function openRuleDialog(draft) {
   ruleDraft = draft;
+  const known = state.rules.find((r) => r.id === draft.id) || state.rules.find((r) => r.keyword === String(draft.keyword || '').toUpperCase().trim());
   $('ruleKeyword').value = draft.keyword || '';
-  $('ruleCategory').innerHTML = targetOptions(draft.category || 'Other');
+  $('ruleMerchant').value = draft.merchant ?? known?.merchant ?? '';
+  $('ruleCategory').innerHTML = ruleOptions(draft.category ?? known?.category ?? '');
   updateRuleMatches();
   $('dlgRule').showModal();
   $('ruleKeyword').focus();
@@ -575,7 +625,7 @@ function updateRuleMatches() {
   $('ruleMatches').textContent = k.trim().length < 2 ? 'Type at least 2 characters.'
     : m.length ? `Matches ${m.length} existing transaction${m.length === 1 ? '' : 's'} (${names}${m.length > 4 ? '…' : ''}). They will be updated, and future uploads will follow the rule.`
       : 'No existing transactions match — the rule will apply to future uploads.';
-  $('btnSaveRule').disabled = k.trim().length < 2;
+  $('btnSaveRule').disabled = k.trim().length < 2 || (!$('ruleMerchant').value.trim() && !$('ruleCategory').value);
 }
 
 function exportCsv() {
@@ -727,16 +777,23 @@ function wire() {
 
   // Rules
   $('btnRules').onclick = () => { renderRules(); $('dlgRules').showModal(); };
-  $('btnAddRule').onclick = () => openRuleDialog({ keyword: '', category: 'Other' });
+  $('btnAddRule').onclick = () => openRuleDialog({ keyword: '', category: '' });
+  $('btnImportRules').onclick = () => $('ruleFile').click();
+  $('ruleFile').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importRules(f); };
+  $('btnRefreshNames').onclick = refreshNames;
   $('rulesList').onclick = (e) => { if (e.target.matches('[data-del]')) { deleteRule(e.target.closest('.rule').dataset.id); renderRules(); } };
   $('rulesList').onchange = (e) => {
-    const rule = state.rules.find((r) => r.id === e.target.closest('.rule')?.dataset.id);
-    if (rule) saveRule({ id: rule.id, keyword: rule.keyword, category: e.target.value });
+    const row = e.target.closest('.rule');
+    const rule = state.rules.find((r) => r.id === row?.dataset.id);
+    if (!rule) return;
+    const next = { category: row.querySelector('select').value, merchant: row.querySelector('input').value.trim() };
+    if (!next.category && !next.merchant) { toast('A rule needs a merchant name or a category. Use Delete to remove it.'); renderRules(); return; }
+    saveRule({ id: rule.id, keyword: rule.keyword, ...next });
   };
-  $('ruleKeyword').oninput = updateRuleMatches;
+  $('ruleKeyword').oninput = $('ruleMerchant').oninput = $('ruleCategory').onchange = updateRuleMatches;
   $('dlgRule').onclose = () => {
     if ($('dlgRule').returnValue !== 'ok' || !ruleDraft) return;
-    saveRule({ id: ruleDraft.id, keyword: $('ruleKeyword').value, category: $('ruleCategory').value });
+    saveRule({ id: ruleDraft.id, keyword: $('ruleKeyword').value, category: $('ruleCategory').value, merchant: $('ruleMerchant').value });
     if ($('dlgRules').open) renderRules();
   };
 

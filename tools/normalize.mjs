@@ -83,9 +83,10 @@ let rules = [];
 if (opt.rules) {
   const table = parseDelimited(fs.readFileSync(opt.rules, 'utf8').replace(/^\uFEFF/, ''));
   const header = table[0].map((h) => h.trim().toLowerCase());
-  const k = header.indexOf('keyword'), c = header.indexOf('category');
-  if (k < 0 || c < 0) fail(`${opt.rules} needs "keyword" and "category" columns (copy the Sheet's Rules tab, header included)`);
-  rules = table.slice(1).filter((r) => r[k] && r[c]).map((r, i) => ({ id: `cli_${i}`, keyword: r[k].trim(), category: r[c].trim() }));
+  const k = header.indexOf('keyword'), c = header.indexOf('category'), m = header.indexOf('merchant');
+  if (k < 0 || (c < 0 && m < 0)) fail(`${opt.rules} needs a "keyword" column and a "category" or "merchant" column (copy the Sheet's Rules tab, header included)`);
+  const cell = (r, i) => (i < 0 ? '' : (r[i] || '').trim());
+  rules = table.slice(1).filter((r) => cell(r, k) && (cell(r, c) || cell(r, m))).map((r, i) => ({ id: `cli_${i}`, keyword: cell(r, k), category: cell(r, c), merchant: cell(r, m) }));
 }
 
 // ---- parse every file ----
