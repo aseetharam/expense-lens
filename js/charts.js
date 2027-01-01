@@ -137,3 +137,53 @@ export function renderCashflow(canvas, { months, income, spend, colors, onPick }
     options: opts,
   });
 }
+
+const dayTitle = (month, day) => new Date(+month.slice(0, 4), +month.slice(5, 7) - 1, day)
+  .toLocaleDateString(LOCALE, { weekday: 'short', month: 'short', day: 'numeric' });
+const quiet = (opts) => { opts.onHover = undefined; return opts; };
+
+/** Net spending on each day of one month. The tooltip names that day's biggest purchases. */
+export function renderDaily(canvas, { month, values, items }) {
+  const opts = quiet(base());
+  opts.scales.x.ticks.autoSkipPadding = 10;
+  opts.plugins.tooltip.callbacks = {
+    title: (list) => dayTitle(month, list[0].dataIndex + 1),
+    label: (item) => ` ${money(values[item.dataIndex])}`,
+    afterBody: (list) => {
+      const day = items[list[0].dataIndex];
+      const lines = day.slice(0, 5).map((t) => `${t.merchant.slice(0, 26)}  ${money(t.amount, 0)}`);
+      return day.length > 5 ? [...lines, `and ${day.length - 5} more`] : lines;
+    },
+  };
+  mount(canvas, {
+    type: 'bar',
+    data: {
+      labels: values.map((_, i) => i + 1),
+      datasets: [{ data: values.map((v) => Math.max(0, v)), backgroundColor: css('--accent'), maxBarThickness: 18, borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom' }],
+    },
+    options: opts,
+  });
+}
+
+/** Running total through the month, next to the month before. series: [{ name, color, values[], dashed? }]. */
+export function renderPace(canvas, { month, series }) {
+  const opts = quiet(base());
+  const days = Math.max(...series.map((s) => s.values.length));
+  opts.interaction = { mode: 'index', intersect: false };
+  opts.scales.x.ticks.autoSkipPadding = 10;
+  opts.plugins.tooltip.callbacks = {
+    title: (list) => `Through day ${list[0].dataIndex + 1}`,
+    label: (item) => ` ${item.dataset.label}: ${money(item.parsed.y, 0)}`,
+  };
+  mount(canvas, {
+    type: 'line',
+    data: {
+      labels: Array.from({ length: days }, (_, i) => i + 1),
+      datasets: series.map((s) => ({
+        label: s.name, data: s.values, borderColor: s.color, backgroundColor: s.color, borderWidth: 2, borderDash: s.dashed ? [5, 4] : [],
+        pointRadius: 0, pointHoverRadius: 5, pointHoverBorderWidth: 2, pointHoverBorderColor: css('--surface'), tension: 0, spanGaps: false,
+      })),
+    },
+    options: opts,
+  });
+}

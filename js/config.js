@@ -1,7 +1,7 @@
 // Static configuration: categories, flow types, built-in keyword rules.
 // Everything here is plain data so it is easy to tweak for your own spending.
 
-export const APP_VERSION = '1.6.0';
+export const APP_VERSION = '1.7.0';
 
 // Display currency / locale for all amounts (locale undefined = browser default).
 export const CURRENCY = 'USD';

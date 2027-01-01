@@ -66,7 +66,7 @@ export function renderInsights({ scoped, spend, months, on }) {
     months, income: months.map((m) => flow.by[m].income), spend: months.map((m) => Math.max(0, flow.by[m].spend)),
     colors: [cIncome, cSpend], onPick: on.month,
   });
-  renderAllocation(T);
+  renderAllocation(T, $('allocation'), 'Where each dollar of income went');
 
   // ---- Essentials vs discretionary ----------------------------------------
   const split = [
@@ -144,8 +144,7 @@ function renderCoverage(scoped, months) {
 }
 
 /** "Where each dollar of income went": one part-to-whole bar with a labelled legend. */
-function renderAllocation(T) {
-  const el = $('allocation');
+export function renderAllocation(T, el, title) {
   if (!(T.income > 0)) { el.innerHTML = ''; return; }
   const parts = [
     ['Essentials', Math.max(0, T.essential), 'var(--s1)'], ['Discretionary', Math.max(0, T.discretionary), 'var(--s2)'],
@@ -153,7 +152,7 @@ function renderAllocation(T) {
   ].filter((p) => p[1] > 0);
   const whole = Math.max(T.income, parts.reduce((s, p) => s + p[1], 0));
   const over = T.left < 0 ? `<p class="muted small">Spending and investing came to ${money(-T.left, 0)} more than the income recorded here, so the bar is scaled to the total going out.</p>` : '';
-  el.innerHTML = `<h3>Where each dollar of income went</h3>
+  el.innerHTML = `<h3>${esc(title)}</h3>
     <div class="alloc" role="img" aria-label="${esc(parts.map((p) => `${p[0]} ${pct(p[1] / whole)}`).join(', '))}">${parts.map(([n, v, c]) => `<span style="flex:${(v / whole).toFixed(4)};background:${c}" title="${esc(n)}: ${esc(money(v, 0))} (${pct(v / whole)})"></span>`).join('')}</div>
     <div class="legend alloc-legend">${parts.map(([n, v, c]) => `<span><span class="sw" style="background:${c}"></span>${esc(n)} <b>${esc(money(v, 0))}</b> ${pct(v / whole)}</span>`).join('')}</div>${over}`;
 }

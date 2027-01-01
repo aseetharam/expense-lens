@@ -11,6 +11,7 @@ import { loadState, saveState, emptyState, loadSettings, saveSettings } from './
 import { api, syncNow, pullOnly } from './sync.js';
 import { renderTrend, renderMix, money, monthLabel, css } from './charts.js';
 import { renderInsights } from './insights.js';
+import { renderMonthly } from './monthly.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23,7 +24,7 @@ let settings = loadSettings();
 let colors = new Map();     // category -> CSS color (stable until the data changes)
 let pending = [];           // files waiting in the import preview
 let ruleDraft = null;       // rule being edited in the rule dialog
-const filter = { tab: 'overview', year: 'all', month: null, category: null, view: 'spend', account: '', search: '', sort: 'date', asc: false, limit: PAGE };
+const filter = { tab: 'overview', pick: null, year: 'all', month: null, category: null, view: 'spend', account: '', search: '', sort: 'date', asc: false, limit: PAGE };
 
 // ------------------------------------------------------------------ helpers
 let toastTimer;
@@ -66,6 +67,10 @@ function years() {
   return Object.entries(count).sort((a, b) => b[0].localeCompare(a[0]));
 }
 const inYear = (t) => filter.year === 'all' || t.date.startsWith(filter.year);
+const monthly = () => filter.tab === 'monthly';
+/** Rows the table and the summary strip work from: one month on the Monthly tab, otherwise the selected year. */
+const scope = () => (monthly() ? state.transactions.filter((t) => t.month === filter.pick) : state.transactions.filter(inYear));
+const dataMonths = () => [...new Set(state.transactions.map((t) => t.month))].sort();
 
 function monthAxis(list) {
   if (filter.year !== 'all') return Array.from({ length: 12 }, (_, i) => `${filter.year}-${String(i + 1).padStart(2, '0')}`);
@@ -98,6 +103,8 @@ function render() {
   renderSyncState();
   if (!has) return;
 
+  if (monthly()) return renderMonthTab();
+  $('tableTitle').textContent = 'Transactions';
   const scoped = state.transactions.filter(inYear);
   const spend = scoped.filter(isCounted);
   const months = monthAxis(spend);
@@ -108,9 +115,7 @@ function render() {
 
   renderFilters();
   const insights = filter.tab === 'insights';
-  document.querySelectorAll('#tabs button').forEach((b) => { const on = b.dataset.tab === filter.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-  $('tabOverview').hidden = insights;
-  $('tabInsights').hidden = !insights;
+  showTab();
   renderExcluded(scoped);
   renderTable(scoped);
   if (insights) {
@@ -138,6 +143,31 @@ function render() {
   renderMixChart(spend, months);
 }
 
+function showTab() {
+  document.querySelectorAll('#tabs button').forEach((b) => { const on = b.dataset.tab === filter.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  $('tabOverview').hidden = filter.tab !== 'overview';
+  $('tabInsights').hidden = filter.tab !== 'insights';
+  $('tabMonthly').hidden = !monthly();
+  if (monthly()) $('yearSel').hidden = true; // the month picker takes its place
+}
+
+/** Monthly tab: everything, table included, follows the picked month instead of the year. */
+function renderMonthTab() {
+  const months = dataMonths();
+  if (!months.includes(filter.pick)) {
+    const inYr = months.filter((m) => filter.year === 'all' || m.startsWith(filter.year));
+    filter.pick = inYr[inYr.length - 1] || months[months.length - 1];
+  }
+  renderFilters();
+  showTab();
+  const scoped = scope();
+  $('tableTitle').textContent = `Transactions · ${monthLabel(filter.pick, true)}`;
+  renderExcluded(scoped);
+  renderTable(scoped);
+  renderMonthly({ all: state.transactions, month: filter.pick, dataMonths: months, on: { pick: pickMonth } });
+}
+function pickMonth(m) { filter.pick = m; filter.limit = PAGE; render(); }
+
 function renderYearSelect() {
   const ys = years();
   const sel = $('yearSel');
@@ -164,7 +194,7 @@ function renderKpis(spend, total, average, active, byMonth) {
 
 function renderFilters() {
   const chips = [];
-  if (filter.month) chips.push(['month', 'Month', monthLabel(filter.month, true)]);
+  if (filter.month && !monthly()) chips.push(['month', 'Month', monthLabel(filter.month, true)]);
   if (filter.category) chips.push(['category', 'Category', filter.category]);
   const el = $('filters');
   el.hidden = !chips.length;
@@ -235,7 +265,7 @@ function renderExcluded(scoped) {
 function tableRows(scoped) {
   const q = filter.search.trim().toLowerCase();
   let list = scoped.filter((t) => (filter.view === 'all' || (filter.view === 'spend') === isCounted(t))
-    && (!filter.month || t.month === filter.month)
+    && (monthly() || !filter.month || t.month === filter.month)
     && (!filter.category || t.category === filter.category)
     && (!filter.account || t.account === filter.account)
     && (!q || `${t.merchant} ${t.description} ${t.category} ${t.account} ${t.date} ${Math.abs(t.amount).toFixed(2)}`.toLowerCase().includes(q)));
@@ -592,6 +622,18 @@ function wire() {
     filter.tab = tab;
     render();
   };
+  $('monSel').onchange = (e) => pickMonth(e.target.value);
+  const step = (n) => { const ms = dataMonths(), i = ms.indexOf(filter.pick) + n; if (ms[i]) pickMonth(ms[i]); };
+  $('monPrev').onclick = () => step(-1);
+  $('monNext').onclick = () => step(1);
+  $('tabMonthly').onclick = (e) => {
+    const el = e.target.closest('[data-c], [data-search], [data-account]');
+    if (!el) return;
+    const go = (change) => { Object.assign(filter, change, { limit: PAGE }); render(); scrollToTable(); };
+    if (el.dataset.c) go({ category: el.dataset.c, view: 'spend' });
+    else if (el.dataset.search) { $('search').value = el.dataset.search; go({ search: el.dataset.search, category: null, view: 'spend' }); }
+    else go({ account: el.dataset.account, category: null, view: 'spend' });
+  };
   $('tabInsights').onclick = (e) => {
     const el = e.target.closest('[data-m], [data-search], [data-account]');
     if (!el) return;
@@ -625,20 +667,20 @@ function wire() {
   let searchTimer;
   $('search').oninput = (e) => {
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => { filter.search = e.target.value; filter.limit = PAGE; renderTable(state.transactions.filter(inYear)); }, 120);
+    searchTimer = setTimeout(() => { filter.search = e.target.value; filter.limit = PAGE; renderTable(scope()); }, 120);
   };
   document.querySelector('#txTable thead').onclick = (e) => {
     const k = e.target.dataset.sort;
     if (!k) return;
     if (filter.sort === k) filter.asc = !filter.asc; else { filter.sort = k; filter.asc = k !== 'date' && k !== 'amount'; }
-    renderTable(state.transactions.filter(inYear));
+    renderTable(scope());
   };
   $('txBody').onchange = (e) => {
     const id = e.target.closest('tr')?.dataset.id;
     const tx = state.transactions.find((t) => t.id === id);
     if (tx && e.target.tagName === 'SELECT') setCategory(tx, e.target.value);
   };
-  $('btnMore').onclick = () => { filter.limit += PAGE * 2; renderTable(state.transactions.filter(inYear)); };
+  $('btnMore').onclick = () => { filter.limit += PAGE * 2; renderTable(scope()); };
 
   // Import dialog
   $('importBody').oninput = (e) => {

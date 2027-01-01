@@ -100,3 +100,79 @@ export function peakDrivers(grid, months) {
   const drivers = grid.rows.map((r) => ({ category: r.category, over: r.values[i] - r.average })).filter((d) => d.over > 0).sort((a, b) => b.over - a.over).slice(0, 2);
   return { month: months[i], total: grid.monthTotals[i], average: grid.total / grid.active, drivers };
 }
+
+// ------------------------------------------------------------ Monthly tab
+export function shiftMonth(ym, n) {
+  const i = +ym.slice(0, 4) * 12 + (+ym.slice(5, 7) - 1) + n;
+  return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`;
+}
+export const daysIn = (ym) => new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0).getDate();
+
+/** Running total of net spending by day of the month. */
+function runningByDay(spend, days) {
+  const daily = Array(days).fill(0);
+  for (const t of spend) daily[Math.min(days, +t.date.slice(8, 10)) - 1] += t.amount;
+  let run = 0;
+  return { daily, cumulative: daily.map((v) => (run += v)) };
+}
+
+/**
+ * Everything the Monthly tab shows for one month. `all` is every transaction
+ * loaded, because the month is compared with the month before it and with the
+ * "usual" month: the average of up to `span` earlier months that have data.
+ */
+export function monthStats(all, month, span = 6) {
+  const txs = all.filter((t) => t.month === month);
+  const spend = txs.filter(isCounted);
+  const prev = shiftMonth(month, -1);
+  const prevTxs = all.filter((t) => t.month === prev);
+  const flow = cashflow(txs, [month]).total;
+  const prevFlow = prevTxs.length ? cashflow(prevTxs, [prev]).total : null;
+
+  const window = new Set(Array.from({ length: span }, (_, i) => shiftMonth(month, -(i + 1))));
+  const base = all.filter((t) => isCounted(t) && window.has(t.month));
+  const baseMonths = new Set(base.map((t) => t.month)).size;
+  const usual = baseMonths ? sum(base) / baseMonths : null;
+
+  const now = {}, was = {};
+  for (const t of spend) now[t.category] = (now[t.category] || 0) + t.amount;
+  for (const t of base) was[t.category] = (was[t.category] || 0) + t.amount / baseMonths;
+  const categories = [...new Set([...Object.keys(now), ...Object.keys(was)])]
+    .map((category) => ({ category, amount: now[category] || 0, usual: baseMonths ? was[category] || 0 : null }))
+    .filter((c) => c.amount > 0.005 || c.usual > 0.005)
+    .sort((a, b) => b.amount - a.amount || b.usual - a.usual);
+
+  const days = daysIn(month);
+  const { daily, cumulative } = runningByDay(spend, days);
+  const dayItems = Array.from({ length: days }, () => []);
+  for (const t of spend) if (t.amount > 0) dayItems[Math.min(days, +t.date.slice(8, 10)) - 1].push(t);
+  dayItems.forEach((list) => list.sort((a, b) => b.amount - a.amount));
+  const prevRun = prevTxs.length ? runningByDay(prevTxs.filter(isCounted), daysIn(prev)).cumulative : null;
+
+  const lastDay = txs.reduce((d, t) => Math.max(d, +t.date.slice(8, 10)), 0);
+  const purchases = spend.filter((t) => t.amount > 0);
+  return {
+    month, prev, txs, spend, flow, prevFlow, usual, baseMonths, categories,
+    days, daily, cumulative, dayItems, prevRun, lastDay,
+    purchases: purchases.length, biggest: purchases.reduce((a, b) => (!a || b.amount > a.amount ? b : a), null),
+    spendDays: daily.filter((v) => v > 0).length,
+  };
+}
+
+/**
+ * Recurring charges as they stand in one month: what was billed, and which
+ * ones were expected (billed in both of the two months before) but have not
+ * shown up. Only looks at history up to and including that month.
+ */
+export function recurringInMonth(allSpend, month) {
+  const upTo = allSpend.filter((t) => t.month <= month);
+  const recent = new Set([shiftMonth(month, -1), shiftMonth(month, -2)]);
+  const out = [];
+  for (const r of recurring(upTo, 1)) {
+    const mine = upTo.filter((t) => t.merchant === r.merchant && t.amount > 0);
+    const amount = sum(mine.filter((t) => t.month === month));
+    if (amount > 0) out.push({ ...r, amount, charged: true });
+    else if ([...recent].every((m) => mine.some((t) => t.month === m))) out.push({ ...r, amount: 0, charged: false });
+  }
+  return out.sort((a, b) => b.charged - a.charged || b.typical - a.typical);
+}

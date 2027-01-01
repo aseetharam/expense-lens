@@ -3,12 +3,12 @@
 // caches the app's own files and the pinned CDN libraries.
 //
 // Bump VERSION whenever you deploy changed files so clients drop old caches.
-const VERSION = 'v1.6.0';
+const VERSION = 'v1.7.0';
 const CACHE = `expense-lens-${VERSION}`;
 
 const SHELL = [
   './', 'index.html', 'manifest.json', 'css/styles.css',
-  'js/app.js', 'js/config.js', 'js/parse.js', 'js/normalize.js', 'js/store.js', 'js/sync.js', 'js/charts.js', 'js/analyze.js', 'js/insights.js',
+  'js/app.js', 'js/config.js', 'js/parse.js', 'js/normalize.js', 'js/store.js', 'js/sync.js', 'js/charts.js', 'js/analyze.js', 'js/insights.js', 'js/monthly.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 const CDN = [

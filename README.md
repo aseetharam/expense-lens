@@ -43,6 +43,7 @@ js/sync.js            Apps Script client and merge logic
 js/charts.js          Chart.js rendering
 js/analyze.js         Insights calculations (cash flow, recurring charges, merchants)
 js/insights.js        Insights tab rendering
+js/monthly.js         Monthly tab rendering (one month at a time)
 tools/normalize.mjs   command-line normalizer: statements in, rows for the Sheet out
 js/app.js             UI wiring, filters, table, import preview
 manifest.json, sw.js  PWA install + offline
@@ -140,6 +141,15 @@ options: `--account "Name"`, `--kind credit|bank`, `--sign out|in`,
 `--year 2027`, `--rules rules.tsv` (a copy of the `Rules` tab, so your own
 rules apply), `--header` (for an empty sheet) and `--out file.tsv`. Run it with
 `--help` for the full list. Pasting the same statement twice is harmless.
+
+**Monthly tab.** One month at a time, with a month picker (arrows step to
+the previous or next month that has data). It shows that month's spending,
+income, amount kept and average per day; how each category compares with your
+usual month (the average of up to six earlier months); the running total
+through the month next to the month before; spending day by day; top
+merchants, largest purchases and spending by account; and which recurring
+charges were billed or are expected but not yet seen. The transaction table
+below follows the picked month. Made for importing statements month by month.
 
 **Insights tab.** A second view next to the Overview: income against spending
 and your savings rate, where each dollar of income went, a category-by-month

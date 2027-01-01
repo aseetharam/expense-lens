@@ -55,6 +55,7 @@
     <div class="tabs" id="tabs" role="tablist" aria-label="Views">
       <button role="tab" data-tab="overview" aria-selected="true" class="on">Overview</button>
       <button role="tab" data-tab="insights" aria-selected="false">Insights</button>
+      <button role="tab" data-tab="monthly" aria-selected="false">Monthly</button>
     </div>
 
     <div class="filters" id="filters" hidden></div>
@@ -145,6 +146,67 @@
     </div>
 
     <div class="excluded" id="excluded"></div>
+
+    <!-- Monthly tab -->
+    <div class="stack" id="tabMonthly" hidden>
+      <div class="monthbar">
+        <button class="btn" id="monPrev" type="button" aria-label="Previous month" title="Previous month">‹</button>
+        <select id="monSel" class="control" aria-label="Month"></select>
+        <button class="btn" id="monNext" type="button" aria-label="Next month" title="Next month">›</button>
+        <span class="muted small" id="monNote"></span>
+      </div>
+      <div class="kpis" id="monKpis"></div>
+
+      <article class="card">
+        <header><h2>This month at a glance</h2><p class="muted small">Against the month before and your usual month</p></header>
+        <ul id="monHighlights" class="highlights"></ul>
+      </article>
+
+      <div class="grid2 even">
+        <article class="card">
+          <header><h2>Spending by category</h2><p class="muted small" id="monCatSub"></p></header>
+          <div id="monCats" class="catlist"></div>
+          <div id="monAllocation"></div>
+        </article>
+        <article class="card">
+          <header><h2>Pace through the month</h2><p class="muted small">Running total of spending, day by day, next to the month before</p></header>
+          <div id="monPaceLegend" class="legend"></div>
+          <div class="chart"><canvas id="monPace" role="img" aria-label="Line chart of cumulative spending through the month"></canvas></div>
+        </article>
+      </div>
+
+      <article class="card">
+        <header><h2>Spending by day</h2><p class="muted small">Hover a day to see what was bought</p></header>
+        <div class="chart"><canvas id="monDaily" role="img" aria-label="Bar chart of spending on each day of the month"></canvas></div>
+      </article>
+
+      <div class="grid2 even">
+        <article class="card">
+          <header><h2>Top merchants</h2><p class="muted small">Net of refunds, with number of purchases · click to see them</p></header>
+          <div id="monMerch" class="catlist"></div>
+        </article>
+        <article class="card">
+          <header><h2>Largest purchases</h2><p class="muted small">The ten biggest single charges this month</p></header>
+          <div class="tablewrap"><table class="mini"><tbody id="monBigBody"></tbody></table></div>
+        </article>
+      </div>
+
+      <div class="grid2 even">
+        <article class="card">
+          <header><h2>Recurring charges</h2><p class="muted small" id="monRecurSub"></p></header>
+          <div class="tablewrap"><table class="mini">
+            <thead><tr><th>Merchant</th><th class="num">Usual</th><th class="num">This month</th></tr></thead>
+            <tbody id="monRecurBody"></tbody>
+          </table></div>
+        </article>
+        <article class="card">
+          <header><h2>Spending by account</h2><p class="muted small">Which card or account carried this month · click to filter</p></header>
+          <div id="monAccts" class="catlist"></div>
+          <h3>The month in context</h3>
+          <div class="chart short"><canvas id="monTrend" role="img" aria-label="Bar chart of monthly spending with this month highlighted"></canvas></div>
+        </article>
+      </div>
+    </div>
 
     <article class="card" id="tableCard">
       <header class="tablehead">
